@@ -60,6 +60,6 @@ Rows are never deleted, so the file keeps the full history of community proposal
 
 ## For Maintainers: Promoting Controls into a Release
 
-1. Select `accepted` rows to include in the new release.
-2. Add each one to the release requirements CSV at the end of its sub-category, with a real `Vx.y.z` ID and the `[ADDED]` change tag (see [CONTRIBUTING.md](../CONTRIBUTING.md#maintainers-promoting-controls-into-a-release)).
-3. Back in this file, set `status` to `adopted` and fill in `adopted_as`. Mark any reviewed-but-skipped rows as `deferred` or `rejected`.
+1. Review `proposed` rows and set the ones selected for the new release to `accepted`. Mark reviewed-but-skipped rows as `deferred` or `rejected`.
+2. Add each `accepted` row to the release requirements CSV at the end of its sub-category, with a real `Vx.y.z` ID and the `[ADDED]` change tag (see [CONTRIBUTING.md](../CONTRIBUTING.md#change-tags)).
+3. Back in this file, set each added row's `status` to `adopted` and fill in `adopted_as`.
