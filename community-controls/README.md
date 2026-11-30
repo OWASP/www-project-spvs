@@ -2,7 +2,7 @@
 
 [`OWASP_SPVS_Community_Controls.csv`](OWASP_SPVS_Community_Controls.csv) is where the community proposes new SPVS controls. It is **not part of any SPVS release**.
 
-Approved proposals are merged here on a rolling basis. When maintainers plan a new release, they choose controls from this file and promote them into that release's requirements file. Released requirements (`1.0/`, `2.0/`, etc.) are never changed by community proposals.
+Approved proposals are merged here on a rolling basis. When maintainers plan a new release, they choose controls from this file and promote them into that release's requirements file. Community proposals for new controls never go directly into a release requirements file (`1.0/`, `2.0/`, etc.). Corrections to existing released controls follow the process in [CONTRIBUTING.md](../CONTRIBUTING.md#editing-an-existing-control).
 
 ## File Layout
 
