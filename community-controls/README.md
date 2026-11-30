@@ -43,13 +43,14 @@ Wrap every field in double quotes, as the rest of the file does.
 
 | Status | Meaning |
 |---|---|
-| *(blank)* | Proposed in an open PR |
-| `accepted` | Approved and merged; a candidate for a future release |
+| *(blank)* | Submitted by a contributor in an open PR; not yet merged |
+| `proposed` | Merged into this file; queued for release planning |
+| `accepted` | Selected for a named upcoming release |
 | `adopted` | Promoted into a release; `adopted_as` records where (e.g. `2.1: V3.13.15`) |
 | `deferred` | Reviewed during release planning and held for later |
 | `rejected` | Reviewed during release planning and not adopted; reason given in `rationale` or the PR |
 
-Rows are never deleted, so the file keeps the full history of community proposals.
+Rows are never deleted, so the file keeps the full history of community proposals. PRs that maintainers decline at review are closed without merging and do not appear in this file.
 
 ## Example
 
