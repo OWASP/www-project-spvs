@@ -25,7 +25,7 @@ If a control doesn't fit any existing sub-category, add it under the stage's `V#
 | Column | What to enter |
 |---|---|
 | `category_id`, `category_name`, `sub-category_id`, `sub-category_name` | Copy these from the section marker you are adding under |
-| `proposal_id` | `CC-<sub-category_id>-NNN`, using the next number in that section (e.g. `CC-V3.13-001`). Numbers are never reused. |
+| `proposal_id` | `CC-<sub-category_id>-TBD` when you submit (e.g. `CC-V3.13-TBD`). A maintainer replaces `TBD` with the next number in that section at merge. Assigned numbers are never reused. |
 | `req_name` | Short control name |
 | `req_description` | Starts with "Verify that ..." |
 | `level 1` / `level 2` / `level 3` | `X` in the column for the proposed level (1 = baseline, 2 = standard, 3 = advanced) |
