@@ -24,7 +24,7 @@ New controls are collected in [`community-controls/OWASP_SPVS_Community_Controls
    - Copy the category and sub-category columns from the marker row
    - Set `proposal_id` to the next number in that section, e.g. `CC-V3.13-001`
    - Fill in the control name, description, level, tags, mappings, `rationale`, and `submitted_by`
-   - Leave `pr_link`, `status`, and `adopted_as` blank. Maintainers fill these in.
+   - Leave `pr_link`, `status`, and `adopted_as` blank. Maintainers fill these in before merging.
 
    See the [community controls README](community-controls/README.md) for column details and an example.
 
