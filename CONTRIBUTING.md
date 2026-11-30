@@ -39,7 +39,28 @@ New controls are collected in [`community-controls/OWASP_SPVS_Community_Controls
 
 ### Editing an Existing Control
 
-For corrections to a released control, edit that edition's requirements file, e.g. [the 2.0 requirements CSV](2.0/OWASP_SPVS_2.0_-en_Requirements.csv). Keep the column order and formatting consistent with the existing rows, and explain the change in your PR.
+For corrections to a released control, edit that edition's requirements file, e.g. [the 2.0 requirements CSV](2.0/OWASP_SPVS_2.0_-en_Requirements.csv). Keep the column order and formatting consistent with the existing rows, apply the numbering rules and change tags below, and explain the change in your PR.
+
+#### Numbering Rules
+
+- New controls must be placed at the end of their sub-category
+- Deleted controls must retain a placeholder row to prevent number reuse
+
+#### Change Tags
+
+Add the appropriate tag before the requirement description when modifying existing controls:
+
+- `[ADDED]` - New requirement (end of sub-category only)
+- `[ADDED, SPLIT FROM x.y.z]` - New requirement split from an existing one
+- `[MODIFIED]` - Requirement description has changed
+- `[MOVED FROM x.y.z]` - Requirement moved to a different sub-category, not modified
+- `[MODIFIED, MOVED FROM x.y.z]` - Requirement modified and moved
+- `[MOVED TO x.y.z]` - Placeholder; requirement moved to another category
+- `[DELETED]` - Placeholder; requirement removed
+- `[DELETED, MERGED TO x.y.z]` - Placeholder; requirement merged into another
+- `[LEVEL L1 > L2]` - Requirement level has changed
+
+CWE and NIST mapping changes do not require tags.
 
 ### Example: New Control Submission
 
