@@ -10,8 +10,8 @@ Level 1. Everything stays in your browser; nothing is sent anywhere.
 
 ## Quick start
 
-Open `index.html` directly in a browser. That's it — no install, no build,
-no server.
+Open `spvs-control-explorer.html` directly in a browser. That's it — no
+install, no build, no server.
 
 > **A note on saving your work:** this page saves your audit data (status,
 > notes, owner, evidence links, tags) to your browser's `localStorage`, keyed
@@ -25,21 +25,27 @@ no server.
 > ```bash
 > cd community-tools/cameronww7-spvs-control-explorer
 > python3 -m http.server 8000
-> # then open http://localhost:8000/
+> # then open http://localhost:8000/spvs-control-explorer.html
 > ```
 
 ## Features
 
 - **Search** — live keyword search across req ID, name, description, SPVS
   tags, your own tags, and your notes.
-- **Filters** — Stage, Sub-Category, Maturity Level, SPVS Tags, Audit
-  Status, and Your Tags, each multi-select. Selecting multiple values in
-  one group is OR'd (e.g. Stage = Plan or Develop); selecting across
-  groups is AND'd (e.g. Stage = Plan AND Level = 1).
-- **Sort** — click Req ID, Stage, Level, Status, or Last Reviewed to sort
-  (toggle ascending/descending). Req ID sorts numerically segment-by-segment
-  (V1.2 before V1.10), Stage sorts in pipeline order (Plan → Develop →
-  Integrate → Release → Operate), Status sorts in logical progress order.
+- **Filters, two ways** — every filterable column (Stage, Sub-Category,
+  Maturity Level, Tags, Status) has a dropdown right in its column header,
+  *and* the same filters live in the left sidebar — both control the same
+  underlying state, so checking a box in either place updates both.
+  Selecting multiple values in one group is OR'd (e.g. Stage = Plan or
+  Develop); selecting across groups is AND'd (e.g. Stage = Plan AND
+  Level = 1).
+- **Sort** — click Req ID, Stage, Requirement, Level, Status, or Last
+  Reviewed to sort (toggle ascending/descending). Req ID sorts numerically
+  segment-by-segment (V1.2 before V1.10), Stage sorts in pipeline order
+  (Plan → Develop → Integrate → Release → Operate), Status sorts in logical
+  progress order.
+- **Full requirement text** — each row shows both the requirement name and
+  its complete `req_description` from the CSV, not just the name.
 - **Per-control audit tracking** — click any row to open a detail panel:
   Status (Not Started / In Progress / Implemented / Not Applicable), Owner,
   Evidence/Link, your own free-form Tags, and Notes. `Last Reviewed` is

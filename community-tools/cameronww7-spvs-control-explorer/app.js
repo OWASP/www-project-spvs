@@ -19,6 +19,11 @@
     STATUS_ORDER_INDEX[s.key] = i;
   });
 
+  var GROUP_CONTAINER_IDS = {
+    stage: "filter-stage", level: "filter-level", status: "filter-status",
+    subCategory: "filter-subcategory", tags: "filter-tags", userTags: "filter-usertags"
+  };
+
   var CONTROLS = window.SPVS_CONTROLS || [];
 
   var state = {
@@ -28,6 +33,7 @@
     openReqId: null
   };
 
+  var openPopoverGroup = null;
   var audits = loadAudits();
 
   function loadAudits() {
@@ -84,6 +90,16 @@
     return uniqueSorted(tags);
   }
 
+  function getGroupOptions(groupKey) {
+    if (groupKey === "stage") return { options: STAGE_ORDER, labelFn: null };
+    if (groupKey === "level") return { options: ["1", "2", "3"], labelFn: function (v) { return "Level " + v; } };
+    if (groupKey === "status") return { options: STATUS_LIST.map(function (s) { return s.key; }), labelFn: function (k) { return STATUS_LABELS[k]; } };
+    if (groupKey === "subCategory") return { options: uniqueSorted(CONTROLS.map(function (c) { return c.subCategory; })), labelFn: null };
+    if (groupKey === "tags") return { options: uniqueSorted(CONTROLS.reduce(function (acc, c) { return acc.concat(c.tags); }, [])), labelFn: null };
+    if (groupKey === "userTags") return { options: allUserTags(), labelFn: null };
+    return { options: [], labelFn: null };
+  }
+
   function matchesFilters(control, audit) {
     var f = state.filters;
     if (f.stage.size && !f.stage.has(control.stage)) return false;
@@ -112,6 +128,7 @@
     rows.sort(function (ra, rb) {
       var a = ra.control, b = rb.control;
       if (key === "reqId") return dir * naturalCompare(a.reqId, b.reqId);
+      if (key === "reqName") return dir * a.reqName.localeCompare(b.reqName);
       if (key === "stage") return dir * (STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage));
       if (key === "level") return dir * (a.level - b.level);
       if (key === "status") return dir * (STATUS_ORDER_INDEX[ra.audit.status] - STATUS_ORDER_INDEX[rb.audit.status]);
@@ -138,15 +155,14 @@
     return node;
   }
 
-  function renderFilterGroup(containerId, options, groupKey, labelFn) {
-    var container = document.getElementById(containerId);
+  function renderOptionsInto(container, idPrefix, options, groupKey, labelFn) {
     container.innerHTML = "";
     if (!options.length) {
       container.appendChild(el("p", { class: "filter-empty-hint", text: "None yet." }));
       return;
     }
     options.forEach(function (value) {
-      var id = containerId + "-" + value.replace(/[^a-zA-Z0-9]/g, "_");
+      var id = idPrefix + "-" + groupKey + "-" + value.replace(/[^a-zA-Z0-9]/g, "_");
       var checkbox = el("input", { type: "checkbox", id: id });
       checkbox.checked = state.filters[groupKey].has(value);
       checkbox.addEventListener("change", function () {
@@ -160,13 +176,47 @@
   }
 
   function renderFilterSidebar() {
-    renderFilterGroup("filter-stage", STAGE_ORDER, "stage");
-    renderFilterGroup("filter-level", ["1", "2", "3"], "level", function (v) { return "Level " + v; });
-    renderFilterGroup("filter-status", STATUS_LIST.map(function (s) { return s.key; }), "status", function (k) { return STATUS_LABELS[k]; });
-    renderFilterGroup("filter-subcategory", uniqueSorted(CONTROLS.map(function (c) { return c.subCategory; })), "subCategory");
-    var allTags = uniqueSorted(CONTROLS.reduce(function (acc, c) { return acc.concat(c.tags); }, []));
-    renderFilterGroup("filter-tags", allTags, "tags");
-    renderFilterGroup("filter-usertags", allUserTags(), "userTags");
+    Object.keys(GROUP_CONTAINER_IDS).forEach(function (groupKey) {
+      var container = document.getElementById(GROUP_CONTAINER_IDS[groupKey]);
+      var g = getGroupOptions(groupKey);
+      renderOptionsInto(container, "sidebar", g.options, groupKey, g.labelFn);
+    });
+  }
+
+  function renderFilterButtonStates() {
+    document.querySelectorAll(".th-filter-btn").forEach(function (btn) {
+      var group = btn.getAttribute("data-filter-group");
+      var hasFilters = state.filters[group] && state.filters[group].size > 0;
+      btn.classList.toggle("active", hasFilters || openPopoverGroup === group);
+    });
+  }
+
+  function closePopover() {
+    openPopoverGroup = null;
+    var pop = document.getElementById("col-filter-popover");
+    pop.hidden = true;
+    pop.innerHTML = "";
+    renderFilterButtonStates();
+  }
+
+  function openPopover(groupKey, triggerBtn) {
+    openPopoverGroup = groupKey;
+    var pop = document.getElementById("col-filter-popover");
+    var g = getGroupOptions(groupKey);
+    renderOptionsInto(pop, "popover", g.options, groupKey, g.labelFn);
+    pop.hidden = false;
+    var rect = triggerBtn.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 6) + "px";
+    var maxLeft = window.innerWidth - 220;
+    pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + "px";
+    renderFilterButtonStates();
+  }
+
+  function refreshOpenPopover() {
+    if (!openPopoverGroup) return;
+    var pop = document.getElementById("col-filter-popover");
+    var g = getGroupOptions(openPopoverGroup);
+    renderOptionsInto(pop, "popover", g.options, openPopoverGroup, g.labelFn);
   }
 
   function renderTable(rows) {
@@ -175,15 +225,19 @@
     rows.forEach(function (row) {
       var c = row.control, a = row.audit;
       var tagChips = c.tags.map(function (t) { return el("span", { class: "tag-chip", text: t }); });
-      var statusBadge = el("span", { class: "status-badge" }, [
+      var statusBadge = el("span", { class: "status-badge " + a.status }, [
         el("span", { class: "status-dot " + a.status }),
         document.createTextNode(STATUS_LABELS[a.status])
+      ]);
+      var reqCell = el("td", {}, [
+        el("div", { class: "req-name", text: c.reqName }),
+        el("div", { class: "req-description", text: c.reqDescription })
       ]);
       var tr = el("tr", {}, [
         el("td", { text: c.reqId }),
         el("td", { text: c.stage }),
         el("td", { text: c.subCategory }),
-        el("td", { class: "cell-truncate", title: c.reqName, text: c.reqName }),
+        reqCell,
         el("td", { text: String(c.level) }),
         el("td", {}, tagChips),
         el("td", {}, [statusBadge]),
@@ -195,12 +249,14 @@
   }
 
   function renderSortIndicators() {
-    document.querySelectorAll("#controls-table th.sortable").forEach(function (th) {
+    document.querySelectorAll("#controls-table th").forEach(function (th) {
       th.classList.remove("sort-asc", "sort-desc");
-      if (th.getAttribute("data-sort-key") === state.sort.key) {
-        th.classList.add(state.sort.dir === "asc" ? "sort-asc" : "sort-desc");
-      }
     });
+    var activeEl = document.querySelector('[data-sort-key="' + state.sort.key + '"]');
+    if (activeEl) {
+      var th = activeEl.closest("th");
+      if (th) th.classList.add(state.sort.dir === "asc" ? "sort-asc" : "sort-desc");
+    }
   }
 
   function render() {
@@ -209,6 +265,8 @@
     renderTable(rows);
     renderSortIndicators();
     renderFilterSidebar();
+    renderFilterButtonStates();
+    refreshOpenPopover();
   }
 
   function openDetail(reqId) {
@@ -285,17 +343,34 @@
   }
 
   function wireSort() {
-    document.querySelectorAll("#controls-table th.sortable").forEach(function (th) {
-      th.addEventListener("click", function () {
-        var key = th.getAttribute("data-sort-key");
-        if (state.sort.key === key) {
-          state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
-        } else {
-          state.sort.key = key;
-          state.sort.dir = "asc";
-        }
+    document.querySelectorAll("[data-sort-key]").forEach(function (sortEl) {
+      sortEl.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var key = sortEl.getAttribute("data-sort-key");
+        if (state.sort.key === key) state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+        else { state.sort.key = key; state.sort.dir = "asc"; }
         render();
       });
+    });
+  }
+
+  function wireColumnFilters() {
+    document.querySelectorAll(".th-filter-btn").forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var groupKey = btn.getAttribute("data-filter-group");
+        if (openPopoverGroup === groupKey) { closePopover(); return; }
+        openPopover(groupKey, btn);
+      });
+    });
+    document.addEventListener("click", function (e) {
+      var pop = document.getElementById("col-filter-popover");
+      if (!pop.hidden && !pop.contains(e.target) && !e.target.classList.contains("th-filter-btn")) {
+        closePopover();
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && openPopoverGroup) closePopover();
     });
   }
 
@@ -390,6 +465,7 @@
     wireTheme();
     wireSearch();
     wireSort();
+    wireColumnFilters();
     wireClearFilters();
     wireExportImport();
     wireDetailForm();

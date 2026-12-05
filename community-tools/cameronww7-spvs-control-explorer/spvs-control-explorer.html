@@ -8,21 +8,27 @@
 </head>
 <body>
 
-<header class="topbar">
-  <div class="topbar-title">
-    <strong>SPVS Control Explorer</strong>
-    <span class="topbar-subtitle">OWASP SPVS 2.0 &middot; all 291 controls</span>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-mark" aria-hidden="true">&#9679;</div>
+    <div>
+      <h1 class="hero-title">SPVS Control Explorer</h1>
+      <p class="hero-tagline">Search, filter, sort, and self-audit all 291 OWASP SPVS 2.0 controls &mdash; right in your browser.</p>
+    </div>
   </div>
-  <div class="topbar-search">
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-search">
     <input type="search" id="search-input" placeholder="Search req ID, name, description, tags, notes...">
   </div>
-  <div class="topbar-actions">
+  <div class="toolbar-actions">
     <button id="export-btn" class="btn" type="button">Export JSON</button>
     <label class="btn" for="import-file">Import JSON</label>
     <input type="file" id="import-file" accept="application/json" hidden>
     <button id="theme-toggle" class="btn btn-icon" type="button" aria-label="Toggle light/dark mode">&#9789;</button>
   </div>
-</header>
+</div>
 
 <div class="layout">
   <aside class="sidebar" id="sidebar">
@@ -70,14 +76,35 @@
       <table id="controls-table">
         <thead>
           <tr>
-            <th data-sort-key="reqId" class="sortable">Req ID</th>
-            <th data-sort-key="stage" class="sortable">Stage</th>
-            <th>Sub-Category</th>
-            <th>Requirement</th>
-            <th data-sort-key="level" class="sortable">Level</th>
-            <th>Tags</th>
-            <th data-sort-key="status" class="sortable">Status</th>
-            <th data-sort-key="lastReviewed" class="sortable">Last Reviewed</th>
+            <th data-sort-key="reqId" class="sortable">
+              <span class="th-label">Req ID</span>
+            </th>
+            <th data-filter-group="stage">
+              <span class="th-label sortable" data-sort-key="stage">Stage</span>
+              <button class="th-filter-btn" data-filter-group="stage" type="button" aria-label="Filter by stage">&#9662;</button>
+            </th>
+            <th data-filter-group="subCategory">
+              <span class="th-label">Sub-Category</span>
+              <button class="th-filter-btn" data-filter-group="subCategory" type="button" aria-label="Filter by sub-category">&#9662;</button>
+            </th>
+            <th data-sort-key="reqName" class="sortable">
+              <span class="th-label">Requirement</span>
+            </th>
+            <th data-filter-group="level">
+              <span class="th-label sortable" data-sort-key="level">Level</span>
+              <button class="th-filter-btn" data-filter-group="level" type="button" aria-label="Filter by level">&#9662;</button>
+            </th>
+            <th data-filter-group="tags">
+              <span class="th-label">Tags</span>
+              <button class="th-filter-btn" data-filter-group="tags" type="button" aria-label="Filter by tags">&#9662;</button>
+            </th>
+            <th data-filter-group="status">
+              <span class="th-label sortable" data-sort-key="status">Status</span>
+              <button class="th-filter-btn" data-filter-group="status" type="button" aria-label="Filter by status">&#9662;</button>
+            </th>
+            <th data-sort-key="lastReviewed" class="sortable">
+              <span class="th-label">Last Reviewed</span>
+            </th>
           </tr>
         </thead>
         <tbody id="controls-tbody"></tbody>
@@ -85,6 +112,8 @@
     </div>
   </main>
 </div>
+
+<div id="col-filter-popover" class="col-filter-popover" hidden></div>
 
 <dialog id="detail-dialog">
   <form id="detail-form" method="dialog">
