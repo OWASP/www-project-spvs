@@ -45,7 +45,22 @@ install, no build, no server.
   (Plan → Develop → Integrate → Release → Operate), Status sorts in logical
   progress order.
 - **Full requirement text** — each row shows both the requirement name and
-  its complete `req_description` from the CSV, not just the name.
+  its complete, untruncated `req_description` from the CSV — the actual
+  control you're being asked to verify, not just its title.
+- **Dashboard tab** — six metrics on how well you're covering the standard:
+  1. **Overall Progress** — status distribution across all 291 controls.
+  2. **Progress by Pipeline Stage** — % implemented within each SPVS stage.
+  3. **Progress by Maturity Level** — % implemented within each of Level
+     1/2/3, so you can see whether you've actually covered the
+     foundational tier before counting progress on Level 2/3.
+  4. **Weakest Coverage Areas** — the 5 CSV tags (3+ controls each) with
+     the lowest % implemented, to surface risk areas like "secrets" or
+     "access-control" falling behind.
+  5. **Documentation Coverage** — % of controls with an owner, evidence
+     link, or notes recorded, independent of status — a measure of audit
+     trail quality, not just completion.
+  6. **Review Freshness** — how many controls were reviewed in the last 30
+     days, 31-90 days, 90+ days ago, or never, to flag a stale audit.
 - **Per-control audit tracking** — click any row to open a detail panel:
   Status (Not Started / In Progress / Implemented / Not Applicable), Owner,
   Evidence/Link, your own free-form Tags, and Notes. `Last Reviewed` is

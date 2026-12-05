@@ -27,6 +27,7 @@
   var CONTROLS = window.SPVS_CONTROLS || [];
 
   var state = {
+    view: "controls",
     search: "",
     filters: { stage: new Set(), level: new Set(), status: new Set(), subCategory: new Set(), tags: new Set(), userTags: new Set() },
     sort: { key: "reqId", dir: "asc" },
@@ -269,6 +270,159 @@
     refreshOpenPopover();
   }
 
+  function buildBarRow(label, pct, valueText, color) {
+    var clamped = Math.max(0, Math.min(100, pct));
+    var fill = el("div", { class: "bar-fill", style: "width:" + clamped + "%;background:" + color });
+    var track = el("div", { class: "bar-track" }, [fill]);
+    var top = el("div", { class: "bar-row-top" }, [
+      el("span", { class: "bar-row-label", text: label }),
+      el("span", { class: "bar-row-value", text: valueText })
+    ]);
+    return el("div", { class: "bar-row" }, [top, track]);
+  }
+
+  function isImplemented(control) {
+    return getAudit(control.reqId).status === "implemented";
+  }
+
+  // Metric 1: Overall Progress -- status distribution across all 291 controls.
+  function renderOverallMetric() {
+    var body = document.querySelector("#metric-overall .metric-body");
+    body.innerHTML = "";
+    var counts = { not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0 };
+    CONTROLS.forEach(function (c) { counts[getAudit(c.reqId).status]++; });
+    var total = CONTROLS.length;
+    var pctImplemented = total ? Math.round((counts.implemented / total) * 100) : 0;
+
+    body.appendChild(el("div", { class: "stat-big", text: pctImplemented + "%" }));
+    body.appendChild(el("div", { class: "stat-caption", text: counts.implemented + " of " + total + " controls implemented" }));
+
+    var stacked = el("div", { class: "stacked-bar" });
+    STATUS_LIST.forEach(function (s) {
+      var pct = total ? (counts[s.key] / total) * 100 : 0;
+      if (pct <= 0) return;
+      stacked.appendChild(el("div", { class: "stacked-bar-segment", style: "width:" + pct + "%;background:var(--status-" + s.key + ")" }));
+    });
+    body.appendChild(stacked);
+
+    var legend = el("div", { class: "legend" });
+    STATUS_LIST.forEach(function (s) {
+      legend.appendChild(el("div", { class: "legend-item" }, [
+        el("span", { class: "legend-dot", style: "background:var(--status-" + s.key + ")" }),
+        document.createTextNode(s.label + ": " + counts[s.key])
+      ]));
+    });
+    body.appendChild(legend);
+  }
+
+  // Metric 2: Progress by Pipeline Stage -- % implemented within each SPVS stage.
+  function renderStageMetric() {
+    var body = document.querySelector("#metric-stage .metric-body");
+    body.innerHTML = "";
+    STAGE_ORDER.forEach(function (stage) {
+      var inStage = CONTROLS.filter(function (c) { return c.stage === stage; });
+      var implemented = inStage.filter(isImplemented).length;
+      var pct = inStage.length ? (implemented / inStage.length) * 100 : 0;
+      body.appendChild(buildBarRow(stage, pct, implemented + "/" + inStage.length, "var(--status-implemented)"));
+    });
+  }
+
+  // Metric 3: Progress by Maturity Level -- % implemented within each level.
+  function renderLevelMetric() {
+    var body = document.querySelector("#metric-level .metric-body");
+    body.innerHTML = "";
+    [1, 2, 3].forEach(function (level) {
+      var inLevel = CONTROLS.filter(function (c) { return c.level === level; });
+      var implemented = inLevel.filter(isImplemented).length;
+      var pct = inLevel.length ? (implemented / inLevel.length) * 100 : 0;
+      body.appendChild(buildBarRow("Level " + level, pct, implemented + "/" + inLevel.length, "var(--status-implemented)"));
+    });
+  }
+
+  // Metric 4: Weakest Coverage Areas -- lowest %-implemented CSV tags (3+ controls, to avoid noise).
+  function renderTagsMetric() {
+    var body = document.querySelector("#metric-tags .metric-body");
+    body.innerHTML = "";
+    var allTags = uniqueSorted(CONTROLS.reduce(function (acc, c) { return acc.concat(c.tags); }, []));
+    var stats = allTags.map(function (tag) {
+      var inTag = CONTROLS.filter(function (c) { return c.tags.indexOf(tag) !== -1; });
+      var implemented = inTag.filter(isImplemented).length;
+      return { tag: tag, total: inTag.length, implemented: implemented, pct: inTag.length ? (implemented / inTag.length) * 100 : 0 };
+    }).filter(function (s) { return s.total >= 3; });
+    stats.sort(function (a, b) { return a.pct - b.pct || b.total - a.total; });
+
+    if (!stats.length) {
+      body.appendChild(el("p", { class: "metric-empty-hint", text: "Not enough tagged controls yet." }));
+      return;
+    }
+    stats.slice(0, 5).forEach(function (s) {
+      body.appendChild(buildBarRow(s.tag, s.pct, s.implemented + "/" + s.total, "var(--status-in_progress)"));
+    });
+  }
+
+  // Metric 5: Documentation Coverage -- controls with an owner, evidence link, or notes, regardless of status.
+  function renderDocsMetric() {
+    var body = document.querySelector("#metric-docs .metric-body");
+    body.innerHTML = "";
+    var documented = CONTROLS.filter(function (c) {
+      var a = getAudit(c.reqId);
+      return (a.owner && a.owner.trim()) || (a.evidenceLink && a.evidenceLink.trim()) || (a.notes && a.notes.trim());
+    }).length;
+    var total = CONTROLS.length;
+    var pct = total ? (documented / total) * 100 : 0;
+
+    body.appendChild(el("div", { class: "stat-big", text: Math.round(pct) + "%" }));
+    body.appendChild(el("div", { class: "stat-caption", text: documented + " of " + total + " controls have an owner, evidence link, or notes" }));
+    body.appendChild(buildBarRow("Documented", pct, documented + "/" + total, "var(--accent)"));
+  }
+
+  // Metric 6: Review Freshness -- how recently each control's status was last confirmed.
+  function renderFreshnessMetric() {
+    var body = document.querySelector("#metric-freshness .metric-body");
+    body.innerHTML = "";
+    var now = Date.now();
+    var buckets = { never: 0, recent: 0, aging: 0, stale: 0 };
+    CONTROLS.forEach(function (c) {
+      var a = getAudit(c.reqId);
+      if (!a.lastReviewed) { buckets.never++; return; }
+      var days = (now - new Date(a.lastReviewed).getTime()) / 86400000;
+      if (days <= 30) buckets.recent++;
+      else if (days <= 90) buckets.aging++;
+      else buckets.stale++;
+    });
+    var total = CONTROLS.length;
+    [
+      { label: "Reviewed within 30 days", count: buckets.recent, color: "var(--status-implemented)" },
+      { label: "Reviewed 31-90 days ago", count: buckets.aging, color: "var(--status-in_progress)" },
+      { label: "Stale (90+ days)", count: buckets.stale, color: "var(--status-not_applicable)" },
+      { label: "Never reviewed", count: buckets.never, color: "var(--status-not_started)" }
+    ].forEach(function (r) {
+      var pct = total ? (r.count / total) * 100 : 0;
+      body.appendChild(buildBarRow(r.label, pct, String(r.count), r.color));
+    });
+  }
+
+  function renderDashboard() {
+    renderOverallMetric();
+    renderStageMetric();
+    renderLevelMetric();
+    renderTagsMetric();
+    renderDocsMetric();
+    renderFreshnessMetric();
+  }
+
+  function wireTabs() {
+    document.querySelectorAll(".view-tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.view = btn.getAttribute("data-view");
+        document.querySelectorAll(".view-tab").forEach(function (b) { b.classList.toggle("active", b === btn); });
+        document.getElementById("controls-view").hidden = state.view !== "controls";
+        document.getElementById("dashboard-view").hidden = state.view !== "dashboard";
+        if (state.view === "dashboard") renderDashboard();
+      });
+    });
+  }
+
   function openDetail(reqId) {
     var control = CONTROLS.find(function (c) { return c.reqId === reqId; });
     if (!control) return;
@@ -469,6 +623,7 @@
     wireClearFilters();
     wireExportImport();
     wireDetailForm();
+    wireTabs();
     render();
   }
 

@@ -23,6 +23,10 @@
     <input type="search" id="search-input" placeholder="Search req ID, name, description, tags, notes...">
   </div>
   <div class="toolbar-actions">
+    <nav class="view-tabs">
+      <button class="view-tab active" data-view="controls" type="button">Controls</button>
+      <button class="view-tab" data-view="dashboard" type="button">Dashboard</button>
+    </nav>
     <button id="export-btn" class="btn" type="button">Export JSON</button>
     <label class="btn" for="import-file">Import JSON</label>
     <input type="file" id="import-file" accept="application/json" hidden>
@@ -30,7 +34,7 @@
   </div>
 </div>
 
-<div class="layout">
+<div class="layout" id="controls-view">
   <aside class="sidebar" id="sidebar">
     <div class="filter-group">
       <h3>Stage</h3>
@@ -112,6 +116,46 @@
     </div>
   </main>
 </div>
+
+<section class="dashboard" id="dashboard-view" hidden>
+  <div class="dashboard-inner">
+    <div class="metric-card" id="metric-overall">
+      <h3>Overall Progress</h3>
+      <p class="metric-subtitle">Share of all 291 controls in each audit status.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-stage">
+      <h3>Progress by Pipeline Stage</h3>
+      <p class="metric-subtitle">% Implemented within each SPVS stage.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-level">
+      <h3>Progress by Maturity Level</h3>
+      <p class="metric-subtitle">% Implemented within each maturity level &mdash; prioritize Level 1 first.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-tags">
+      <h3>Weakest Coverage Areas</h3>
+      <p class="metric-subtitle">Tags with the lowest % Implemented (3+ controls), lowest first.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-docs">
+      <h3>Documentation Coverage</h3>
+      <p class="metric-subtitle">Controls with an owner, evidence link, or notes recorded, regardless of status.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-freshness">
+      <h3>Review Freshness</h3>
+      <p class="metric-subtitle">How recently each control's status was last confirmed.</p>
+      <div class="metric-body"></div>
+    </div>
+  </div>
+</section>
 
 <div id="col-filter-popover" class="col-filter-popover" hidden></div>
 
