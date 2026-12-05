@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPVS Control Explorer</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-title">
+    <strong>SPVS Control Explorer</strong>
+    <span class="topbar-subtitle">OWASP SPVS 2.0 &middot; all 291 controls</span>
+  </div>
+  <div class="topbar-search">
+    <input type="search" id="search-input" placeholder="Search req ID, name, description, tags, notes...">
+  </div>
+  <div class="topbar-actions">
+    <button id="export-btn" class="btn" type="button">Export JSON</button>
+    <label class="btn" for="import-file">Import JSON</label>
+    <input type="file" id="import-file" accept="application/json" hidden>
+    <button id="theme-toggle" class="btn btn-icon" type="button" aria-label="Toggle light/dark mode">&#9789;</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="filter-group">
+      <h3>Stage</h3>
+      <div id="filter-stage" class="filter-options"></div>
+    </div>
+
+    <div class="filter-group">
+      <h3>Maturity Level</h3>
+      <div id="filter-level" class="filter-options"></div>
+    </div>
+
+    <div class="filter-group">
+      <h3>Audit Status</h3>
+      <div id="filter-status" class="filter-options"></div>
+    </div>
+
+    <details class="filter-group">
+      <summary><h3>Sub-Category</h3></summary>
+      <div id="filter-subcategory" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <details class="filter-group">
+      <summary><h3>Tags</h3></summary>
+      <div id="filter-tags" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <details class="filter-group">
+      <summary><h3>Your Tags</h3></summary>
+      <div id="filter-usertags" class="filter-options filter-options-scroll">
+        <p class="filter-empty-hint">Tags you add while auditing controls will show up here.</p>
+      </div>
+    </details>
+
+    <button id="clear-filters-btn" class="btn btn-subtle" type="button">Clear all filters</button>
+  </aside>
+
+  <main class="content">
+    <div class="content-header">
+      <span id="results-count"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table id="controls-table">
+        <thead>
+          <tr>
+            <th data-sort-key="reqId" class="sortable">Req ID</th>
+            <th data-sort-key="stage" class="sortable">Stage</th>
+            <th>Sub-Category</th>
+            <th>Requirement</th>
+            <th data-sort-key="level" class="sortable">Level</th>
+            <th>Tags</th>
+            <th data-sort-key="status" class="sortable">Status</th>
+            <th data-sort-key="lastReviewed" class="sortable">Last Reviewed</th>
+          </tr>
+        </thead>
+        <tbody id="controls-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<dialog id="detail-dialog">
+  <form id="detail-form" method="dialog">
+    <h2 id="detail-req-id"></h2>
+    <p id="detail-req-name" class="detail-req-name"></p>
+    <p id="detail-req-description" class="detail-req-description"></p>
+    <p class="detail-meta"><span id="detail-stage"></span> &middot; <span id="detail-subcategory"></span> &middot; Level <span id="detail-level"></span></p>
+    <p class="detail-meta" id="detail-csv-tags"></p>
+
+    <label for="detail-status">Status</label>
+    <select id="detail-status">
+      <option value="not_started">Not Started</option>
+      <option value="in_progress">In Progress</option>
+      <option value="implemented">Implemented</option>
+      <option value="not_applicable">Not Applicable</option>
+    </select>
+
+    <label for="detail-owner">Owner</label>
+    <input type="text" id="detail-owner" placeholder="Who is responsible for this control">
+
+    <label for="detail-evidence">Evidence / Link</label>
+    <input type="text" id="detail-evidence" placeholder="Doc link, ticket, or other evidence reference">
+
+    <label for="detail-usertags">Your Tags</label>
+    <input type="text" id="detail-usertags" placeholder="Comma-separated, e.g. needs-vendor-follow-up, q1-review">
+
+    <label for="detail-notes">Notes</label>
+    <textarea id="detail-notes" rows="5" placeholder="Anything else worth recording"></textarea>
+
+    <p class="detail-meta">Last reviewed: <span id="detail-last-reviewed">never</span></p>
+
+    <div class="detail-actions">
+      <button id="detail-close-btn" class="btn" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="footer">
+  Community-maintained, unofficial, not an OWASP-endorsed certification. Everything you enter here
+  stays in your browser &mdash; nothing is sent anywhere. Export regularly to back up your audit.
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

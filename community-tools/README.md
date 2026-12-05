@@ -20,6 +20,8 @@ standard; it helps someone apply it.
 | Tool | Author | Shape(s) | Stages Covered | Controls Covered | Link |
 |---|---|---|---|---|---|
 | spvs-level1-checker | [cameronww7](https://github.com/cameronww7) | CLI, GitHub Action, Claude Code skill | Plan, Develop, Integrate, Release, Operate | SPVS 2.0 Level 1 — 14/85 automated, 85/85 via guided review | [`cameronww7-spvs-level1-checker/`](cameronww7-spvs-level1-checker/) |
+| spvs-audit-workbook | [cameronww7](https://github.com/cameronww7) | Excel workbook | Plan, Develop, Integrate, Release, Operate | SPVS 2.0 — all 291 controls, Levels 1-3 | [`cameronww7-spvs-audit-workbook/`](cameronww7-spvs-audit-workbook/) |
+| spvs-control-explorer | [cameronww7](https://github.com/cameronww7) | Static HTML/JS (browser-based) | Plan, Develop, Integrate, Release, Operate | SPVS 2.0 — all 291 controls, Levels 1-3 | [`cameronww7-spvs-control-explorer/`](cameronww7-spvs-control-explorer/) |
 
 ## Adding your own tool
 
