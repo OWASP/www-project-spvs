@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+spvs-report/
+.pytest_cache/
