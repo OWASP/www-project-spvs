@@ -1,8 +1,9 @@
-"""Generate SPVS_2.0_Audit_Workbook.xlsx from the live SPVS 2.0 requirements CSV.
+"""Generate ../SPVS_2.0_Audit_Workbook.xlsx from the live SPVS 2.0 requirements CSV.
 
-Re-run this after the source CSV changes and commit the regenerated .xlsx:
+Re-run this after the source CSV changes and commit the regenerated .xlsx,
+from the tool root (not from inside src/):
 
-    python3 generate_workbook.py
+    python3 src/generate_workbook.py
 
 Never hand-edit the Controls sheet's structure (columns A-G, the static
 data) -- only the audit columns (H-L) are meant for a human auditor to fill
@@ -11,7 +12,7 @@ in, and this script always rebuilds the whole file from scratch.
 Built with XlsxWriter rather than openpyxl: this workbook is always
 generated from scratch (never read back in and modified), so XlsxWriter's
 write-only model is a perfect fit, and unlike openpyxl (no release since
-mid-2024) it's actively maintained. See ../DEVELOPMENT.md for the
+mid-2024) it's actively maintained. See ../../DEVELOPMENT.md for the
 dependency policy this follows.
 
 XlsxWriter cannot evaluate the formulas it writes (it only emits the
@@ -29,8 +30,11 @@ from pathlib import Path
 
 import xlsxwriter
 
-SOURCE_CSV = Path(__file__).parent / "../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv"
-OUTPUT_XLSX = Path(__file__).parent / "SPVS_2.0_Audit_Workbook.xlsx"
+# This script lives in src/, one directory deeper than the tool root, hence the extra ../.
+SOURCE_CSV = Path(__file__).parent / "../../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv"
+# The .xlsx is this tool's entry point -- it belongs at the tool root (where
+# someone double-clicks it), not inside src/ alongside the script that builds it.
+OUTPUT_XLSX = Path(__file__).parent / "../SPVS_2.0_Audit_Workbook.xlsx"
 
 STAGES_ORDERED = ["Plan", "Develop", "Integrate (CI*)", "Release (CD*)", "Operate"]
 STATUS_VALUES = ["Not Started", "In Progress", "Implemented", "Not Applicable", "N/A - Compensating Control"]

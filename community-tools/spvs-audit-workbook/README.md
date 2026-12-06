@@ -32,6 +32,16 @@ Google Sheets (upload/import). Start with the **Instructions** sheet.
 `Last Reviewed` is not auto-stamped — this is a static spreadsheet, not an
 app, so update that column by hand when you change a control's Status.
 
+## Files
+
+```
+SPVS_2.0_Audit_Workbook.xlsx   # the deliverable -- open this directly
+src/
+  generate_workbook.py
+  requirements.txt
+README.md
+```
+
 ## Maintenance
 
 If the SPVS 2.0 requirements CSV changes, regenerate this workbook rather
@@ -40,15 +50,15 @@ lost on the next regeneration:
 
 ```bash
 cd community-tools/spvs-audit-workbook
-pip install -r requirements.txt
-python3 generate_workbook.py
+pip install -r src/requirements.txt
+python3 src/generate_workbook.py
 ```
 
-This reads `../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv` and overwrites
-`SPVS_2.0_Audit_Workbook.xlsx` from scratch — any in-progress audit data in
-an already-distributed copy of the workbook is unaffected (regenerating
-produces a fresh blank-audit-columns file; it doesn't touch anyone's
-filled-in copy).
+This reads `../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv` (relative to
+`src/`) and overwrites `SPVS_2.0_Audit_Workbook.xlsx` from scratch — any
+in-progress audit data in an already-distributed copy of the workbook is
+unaffected (regenerating produces a fresh blank-audit-columns file; it
+doesn't touch anyone's filled-in copy).
 
 ## Possible future enhancements
 
