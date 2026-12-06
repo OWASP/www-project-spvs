@@ -230,21 +230,24 @@
         el("span", { class: "status-dot " + a.status }),
         document.createTextNode(STATUS_LABELS[a.status])
       ]);
-      var reqCell = el("td", {}, [
-        el("div", { class: "req-name", text: c.reqName }),
-        el("div", { class: "req-description", text: c.reqDescription })
-      ]);
+      var levelChip = el("span", { class: "level-chip level-" + c.level, text: String(c.level) });
       var tr = el("tr", {}, [
-        el("td", { text: c.reqId }),
-        el("td", { text: c.stage }),
-        el("td", { text: c.subCategory }),
-        reqCell,
-        el("td", { text: String(c.level) }),
+        el("td", { class: "req-id-cell", text: c.reqId }),
+        el("td", {}, [el("span", { class: "stage-badge", text: c.stage })]),
+        el("td", { class: "sub-category-text", text: c.subCategory }),
+        el("td", { class: "req-name", text: c.reqName }),
+        el("td", { class: "req-description-cell", text: c.reqDescription }),
+        el("td", {}, [levelChip]),
         el("td", {}, tagChips),
         el("td", {}, [statusBadge]),
         el("td", { text: a.lastReviewed ? new Date(a.lastReviewed).toLocaleDateString() : "never" })
       ]);
-      tr.addEventListener("click", function () { openDetail(c.reqId); });
+      if (c.reqId === state.openReqId) tr.classList.add("selected");
+      tr.addEventListener("click", function () {
+        document.querySelectorAll("#controls-tbody tr.selected").forEach(function (r) { r.classList.remove("selected"); });
+        tr.classList.add("selected");
+        openDetail(c.reqId);
+      });
       tbody.appendChild(tr);
     });
   }
@@ -434,8 +437,10 @@
     document.getElementById("detail-req-description").textContent = control.reqDescription;
     document.getElementById("detail-stage").textContent = control.stage;
     document.getElementById("detail-subcategory").textContent = control.subCategory;
-    document.getElementById("detail-level").textContent = String(control.level);
-    document.getElementById("detail-csv-tags").textContent = "Tags: " + (control.tags.join(", ") || "none");
+    document.getElementById("detail-level").textContent = "Level " + control.level;
+    var tagsContainer = document.getElementById("detail-csv-tags");
+    tagsContainer.innerHTML = "";
+    control.tags.forEach(function (t) { tagsContainer.appendChild(el("span", { class: "pill", text: t })); });
 
     document.getElementById("detail-status").value = audit.status;
     document.getElementById("detail-owner").value = audit.owner || "";
@@ -444,15 +449,15 @@
     document.getElementById("detail-notes").value = audit.notes || "";
     document.getElementById("detail-last-reviewed").textContent = audit.lastReviewed ? new Date(audit.lastReviewed).toLocaleString() : "never";
 
-    var dialog = document.getElementById("detail-dialog");
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
+    document.getElementById("detail-drawer").classList.add("open");
+    document.getElementById("detail-drawer").setAttribute("aria-hidden", "false");
+    document.getElementById("detail-backdrop").classList.add("open");
   }
 
   function closeDetail() {
-    var dialog = document.getElementById("detail-dialog");
-    if (typeof dialog.close === "function") dialog.close();
-    else dialog.removeAttribute("open");
+    document.getElementById("detail-drawer").classList.remove("open");
+    document.getElementById("detail-drawer").setAttribute("aria-hidden", "true");
+    document.getElementById("detail-backdrop").classList.remove("open");
     state.openReqId = null;
     render();
   }
@@ -466,6 +471,7 @@
       if (!state.openReqId) return;
       setAudit(state.openReqId, { status: e.target.value, lastReviewed: new Date().toISOString() });
       document.getElementById("detail-last-reviewed").textContent = new Date().toLocaleString();
+      render();
     });
     document.getElementById("detail-owner").addEventListener("input", function (e) {
       if (state.openReqId) setAudit(state.openReqId, { owner: e.target.value });
@@ -475,18 +481,13 @@
     });
     document.getElementById("detail-usertags").addEventListener("input", function (e) {
       if (state.openReqId) setAudit(state.openReqId, { userTags: parseUserTags(e.target.value) });
+      renderFilterSidebar();
     });
     document.getElementById("detail-notes").addEventListener("input", function (e) {
       if (state.openReqId) setAudit(state.openReqId, { notes: e.target.value });
     });
     document.getElementById("detail-close-btn").addEventListener("click", closeDetail);
-    document.getElementById("detail-dialog").addEventListener("click", function (e) {
-      if (e.target === document.getElementById("detail-dialog")) closeDetail();
-    });
-    document.getElementById("detail-dialog").addEventListener("close", function () {
-      state.openReqId = null;
-      render();
-    });
+    document.getElementById("detail-backdrop").addEventListener("click", closeDetail);
   }
 
   function wireSearch() {
@@ -524,7 +525,9 @@
       }
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && openPopoverGroup) closePopover();
+      if (e.key !== "Escape") return;
+      if (openPopoverGroup) { closePopover(); return; }
+      if (state.openReqId) closeDetail();
     });
   }
 
@@ -537,6 +540,11 @@
     });
   }
 
+  function updateThemeIcon(theme) {
+    var use = document.getElementById("theme-icon-use");
+    use.setAttribute("href", theme === "dark" ? "#icon-sun" : "#icon-moon");
+  }
+
   function wireTheme() {
     var toggle = document.getElementById("theme-toggle");
     var saved = null;
@@ -544,11 +552,35 @@
     if (saved === "light" || saved === "dark") {
       document.documentElement.setAttribute("data-theme", saved);
     }
+    updateThemeIcon(document.documentElement.getAttribute("data-theme"));
     toggle.addEventListener("click", function () {
       var current = document.documentElement.getAttribute("data-theme");
       var next = current === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
+      updateThemeIcon(next);
       try { window.localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    });
+  }
+
+  function renderHeroStats() {
+    var container = document.getElementById("hero-stats");
+    container.innerHTML = "";
+    var levelCounts = { 1: 0, 2: 0, 3: 0 };
+    CONTROLS.forEach(function (c) { levelCounts[c.level]++; });
+    var stages = uniqueSorted(CONTROLS.map(function (c) { return c.stage; })).length;
+
+    var items = [
+      { value: CONTROLS.length, label: "Total Controls" },
+      { value: levelCounts[1], label: "Level 1", accent: true },
+      { value: levelCounts[2], label: "Level 2" },
+      { value: levelCounts[3], label: "Level 3" },
+      { value: stages, label: "Pipeline Stages" }
+    ];
+    items.forEach(function (item) {
+      container.appendChild(el("div", { class: "hero-stat" + (item.accent ? " accent" : "") }, [
+        el("strong", { text: String(item.value) }),
+        el("span", { text: item.label })
+      ]));
     });
   }
 
@@ -624,6 +656,7 @@
     wireExportImport();
     wireDetailForm();
     wireTabs();
+    renderHeroStats();
     render();
   }
 

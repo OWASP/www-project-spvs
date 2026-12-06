@@ -44,9 +44,9 @@ install, no build, no server.
   segment-by-segment (V1.2 before V1.10), Stage sorts in pipeline order
   (Plan → Develop → Integrate → Release → Operate), Status sorts in logical
   progress order.
-- **Full requirement text** — each row shows both the requirement name and
-  its complete, untruncated `req_description` from the CSV — the actual
-  control you're being asked to verify, not just its title.
+- **Requirement name and description as separate columns** — the full,
+  untruncated `req_description` (the actual control you're being asked to
+  verify) gets its own dedicated column, not squeezed under the title.
 - **Dashboard tab** — six metrics on how well you're covering the standard:
   1. **Overall Progress** — status distribution across all 291 controls.
   2. **Progress by Pipeline Stage** — % implemented within each SPVS stage.
@@ -61,10 +61,12 @@ install, no build, no server.
      trail quality, not just completion.
   6. **Review Freshness** — how many controls were reviewed in the last 30
      days, 31-90 days, 90+ days ago, or never, to flag a stale audit.
-- **Per-control audit tracking** — click any row to open a detail panel:
-  Status (Not Started / In Progress / Implemented / Not Applicable), Owner,
-  Evidence/Link, your own free-form Tags, and Notes. `Last Reviewed` is
-  stamped automatically whenever you change Status.
+- **Per-control audit tracking** — click any row to open a slide-over
+  panel (not a blocking modal — the table stays visible and usable behind
+  it): Status (Not Started / In Progress / Implemented / Not Applicable),
+  Owner, Evidence/Link, your own free-form Tags, and Notes. Status changes
+  reflect in the table immediately, without closing the panel, and
+  `Last Reviewed` is stamped automatically whenever you change Status.
 - **Two kinds of tags** — the SPVS CSV's own tags (a fixed vocabulary, for
   browsing) and your own free-form tags you add while auditing (for
   tracking your own process, e.g. `needs-vendor-follow-up`), both filterable.
