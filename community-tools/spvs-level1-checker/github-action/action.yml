@@ -1,0 +1,97 @@
+name: "SPVS Level 1 Checker"
+description: "Checks a GitHub repo against the GitHub-API-checkable subset of OWASP SPVS 2.0 Level 1 controls."
+author: "Cameron-w-owasp"
+
+inputs:
+  repo:
+    description: "OWNER/REPO to check"
+    required: false
+    default: ${{ github.repository }}
+  org:
+    description: "GitHub org, required for org-level checks (V1.3.6, V1.3.12)"
+    required: false
+    default: ""
+  github-token:
+    description: >
+      Token used to call the GitHub API. Must NOT rely on the default
+      ${{ github.token }} — that token lacks the admin/org scopes most
+      checks need. Provide a PAT with repo admin (and org admin, if using
+      --org) read access via a repository secret.
+    required: true
+  stages:
+    description: "Comma-separated: plan,develop,integrate,release,operate (default: all)"
+    required: false
+    default: ""
+  controls:
+    description: "Comma-separated req_ids, overrides stages"
+    required: false
+    default: ""
+  format:
+    description: "json | markdown | both"
+    required: false
+    default: "both"
+  fail-on:
+    description: "fail | any-not-pass | never"
+    required: false
+    default: "never"
+
+outputs:
+  report-json-path:
+    description: "Path to the generated report.json"
+    value: ${{ steps.run-check.outputs.report-json-path }}
+  report-markdown-path:
+    description: "Path to the generated report.md"
+    value: ${{ steps.run-check.outputs.report-markdown-path }}
+  pass-count:
+    description: "Number of controls that passed"
+    value: ${{ steps.run-check.outputs.pass-count }}
+  fail-count:
+    description: "Number of controls that failed"
+    value: ${{ steps.run-check.outputs.fail-count }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install spvs-check
+      shell: bash
+      run: pip install -r "${{ github.action_path }}/../cli/requirements.txt"
+
+    - name: Run spvs-check
+      id: run-check
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/../cli
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        set -eo pipefail
+        ARGS=(--repo "${{ inputs.repo }}" --format "${{ inputs.format }}" --fail-on "${{ inputs.fail-on }}" --output-dir ./spvs-report)
+        if [ -n "${{ inputs.org }}" ]; then ARGS+=(--org "${{ inputs.org }}"); fi
+        if [ -n "${{ inputs.stages }}" ]; then ARGS+=(--stage "${{ inputs.stages }}"); fi
+        if [ -n "${{ inputs.controls }}" ]; then ARGS+=(--controls "${{ inputs.controls }}"); fi
+
+        set +e
+        python -m spvs_check run "${ARGS[@]}"
+        exit_code=$?
+        set -e
+
+        echo "report-json-path=./spvs-report/report.json" >> "$GITHUB_OUTPUT"
+        echo "report-markdown-path=./spvs-report/report.md" >> "$GITHUB_OUTPUT"
+        if [ -f ./spvs-report/report.json ]; then
+          PASS_COUNT=$(python -c "import json; print(json.load(open('./spvs-report/report.json'))['summary'].get('pass', 0))")
+          FAIL_COUNT=$(python -c "import json; print(json.load(open('./spvs-report/report.json'))['summary'].get('fail', 0))")
+          echo "pass-count=$PASS_COUNT" >> "$GITHUB_OUTPUT"
+          echo "fail-count=$FAIL_COUNT" >> "$GITHUB_OUTPUT"
+        fi
+        exit $exit_code
+
+    - name: Upload report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: spvs-level1-report
+        path: ./spvs-report

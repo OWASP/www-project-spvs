@@ -7,7 +7,9 @@ conversational assessment aids.
 
 Looking for what's already been built? See [`CATALOG.md`](CATALOG.md) for a
 tour of every tool here, with screenshots and quick-start snippets. This
-file covers how to contribute one of your own.
+file covers how to contribute one of your own; see
+[`DEVELOPMENT.md`](DEVELOPMENT.md) for the dependency/style/security
+conventions your code should follow.
 
 ## How this differs from `community-controls/`
 
@@ -23,9 +25,11 @@ standard; it helps someone apply it.
 
 ### Types of Contributions
 
-- **New tool:** A new `<your-github-username>-<tool-name>/` folder
-  implementing one or more "shapes" (CLI, GitHub Action, spreadsheet, web
-  app, Claude Code skill, etc.) plus a [`CATALOG.md`](CATALOG.md) entry.
+- **New tool:** A new `<tool-name>/` folder implementing one or more
+  "shapes" (CLI, GitHub Action, spreadsheet, web app, Claude Code skill,
+  etc.) plus a [`CATALOG.md`](CATALOG.md) entry. Attribution goes in your
+  README/catalog entry's Author line (linked to your GitHub profile), not
+  in the folder name.
 - **Tool updates:** Bug fixes, additional control coverage, or new shapes
   added to an existing tool folder.
 - **Catalog edits:** Corrections to [`CATALOG.md`](CATALOG.md) itself (a
@@ -37,16 +41,17 @@ standard; it helps someone apply it.
 1. Fork this repository and create a branch named descriptively (e.g.,
    `add-spvs-slack-digest-bot`).
 
-2. Create a folder named `<your-github-username>-<tool-name>/` under
-   `community-tools/`. Pick whichever shape(s) fit your tool — a single
-   script is fine, you don't need to cover every control or build more
-   than one interface. See [Folder Layout](#folder-layout) below for the
-   conventions existing tools follow.
+2. Create a folder named `<tool-name>/` under `community-tools/`. Pick
+   whichever shape(s) fit your tool — a single script is fine, you don't
+   need to cover every control or build more than one interface. See
+   [Folder Layout](#folder-layout) below for the conventions existing
+   tools follow.
 
-3. Build your tool. If it reproduces control metadata (names,
-   descriptions, levels, tags) from a release CSV, bundle a generated
-   snapshot rather than requiring the SPVS repo to be checked out at
-   runtime — see [`cameronww7-spvs-level1-checker/skill/README.md`](cameronww7-spvs-level1-checker/skill/README.md#maintenance)
+3. Build your tool, following [`DEVELOPMENT.md`](DEVELOPMENT.md)'s
+   dependency, style, and security conventions. If it reproduces control
+   metadata (names, descriptions, levels, tags) from a release CSV, bundle
+   a generated snapshot rather than requiring the SPVS repo to be checked
+   out at runtime — see [`spvs-level1-checker/skill/README.md`](spvs-level1-checker/skill/README.md#maintenance)
    for a worked example of this pattern, including the regeneration
    command.
 
@@ -77,7 +82,7 @@ Tool folders aren't a fixed schema like the control CSVs, but existing
 tools follow a consistent shape. A single-shape tool can be as simple as:
 
 ```
-community-tools/<username>-<tool-name>/
+community-tools/<tool-name>/
   README.md
 ```
 
@@ -85,7 +90,7 @@ A multi-shape tool keeps each interface in its own subfolder, with a
 top-level README tying them together:
 
 ```
-community-tools/<username>-<tool-name>/
+community-tools/<tool-name>/
   README.md                  # overview, links to each shape below
   cli/                       # e.g. a script or CLI
     README.md
@@ -123,7 +128,7 @@ alt text.
 
 **Folder added:**
 ```
-community-tools/octocat-spvs-slack-digest/
+community-tools/spvs-slack-digest/
   README.md
   digest.py
   requirements.txt
@@ -150,7 +155,7 @@ call any SPVS or OWASP service — only your own Slack webhook.
 > Get a Slack ping before anyone asks "so how's the audit going?"
 
 **Author:** [octocat](https://github.com/octocat) · **Shape:** CLI ·
-**Folder:** [`octocat-spvs-slack-digest/`](octocat-spvs-slack-digest/)
+**Folder:** [`spvs-slack-digest/`](spvs-slack-digest/)
 
 Posts a weekly Slack summary of your SPVS audit progress by reading an
 exported audit JSON from either existing tool.
@@ -175,8 +180,9 @@ python digest.py --export spvs-audit-export.json --webhook "$SLACK_WEBHOOK_URL"
 
 ## For Maintainers: Reviewing a New Tool PR
 
-1. Confirm the folder follows the `<github-username>-<tool-name>/`
-   convention and includes a README covering what's listed in step 4 of
+1. Confirm the folder follows the `<tool-name>/` convention (no username
+   prefix -- attribution belongs in the README/catalog Author line) and
+   includes a README covering what's listed in step 4 of
    [Adding a New Tool](#adding-a-new-tool), including the disclaimer.
 2. Confirm a [`CATALOG.md`](CATALOG.md) entry was added in the same PR,
    following the structure in [Catalog Entry Contents](#catalog-entry-contents).

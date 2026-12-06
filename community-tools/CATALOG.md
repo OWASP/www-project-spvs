@@ -20,7 +20,7 @@ a tool of your own, see [`README.md`](README.md).
 
 > Automate what's checkable. Walk through what isn't.
 
-**Author:** [cameronww7](https://github.com/cameronww7) · **Shapes:** CLI, GitHub Action, Claude Code skill · **Folder:** [`cameronww7-spvs-level1-checker/`](cameronww7-spvs-level1-checker/)
+**Author:** [Cameron-w-owasp](https://github.com/Cameron-w-owasp) · **Shapes:** CLI, GitHub Action, Claude Code skill · **Folder:** [`spvs-level1-checker/`](spvs-level1-checker/)
 
 Of the 85 Level 1 controls, 14 are things a script can actually check
 against a live GitHub repo or org (branch protection, secret scanning,
@@ -46,12 +46,12 @@ pretending it isn't there: one shared checking engine, three ways to use it.
   producing one combined report either way.
 
 ```bash
-cd cameronww7-spvs-level1-checker/cli
+cd spvs-level1-checker/cli
 pip install -r requirements.txt
 python -m spvs_check run --repo your-org/your-repo --token "$GITHUB_TOKEN"
 ```
 
-Full docs: [`cameronww7-spvs-level1-checker/README.md`](cameronww7-spvs-level1-checker/README.md)
+Full docs: [`spvs-level1-checker/README.md`](spvs-level1-checker/README.md)
 
 ---
 
@@ -59,11 +59,11 @@ Full docs: [`cameronww7-spvs-level1-checker/README.md`](cameronww7-spvs-level1-c
 
 > A spreadsheet someone doing a GRC review already knows how to use.
 
-**Author:** [cameronww7](https://github.com/cameronww7) · **Shape:** Excel workbook (`.xlsx`) · **Folder:** [`cameronww7-spvs-audit-workbook/`](cameronww7-spvs-audit-workbook/)
+**Author:** [Cameron-w-owasp](https://github.com/Cameron-w-owasp) · **Shape:** Excel workbook (`.xlsx`) · **Folder:** [`spvs-audit-workbook/`](spvs-audit-workbook/)
 
 Not everyone auditing a pipeline wants to run a script — sometimes you just
 want to hand someone a file. This is a generated `.xlsx` (never hand-edited
-— see its [regeneration command](cameronww7-spvs-audit-workbook/README.md#maintenance))
+— see its [regeneration command](spvs-audit-workbook/README.md#maintenance))
 covering all 291 controls across all three maturity levels, with real
 spreadsheet mechanics: a `Status` dropdown with conditional-formatting
 color coding, AutoFilter on every column, a frozen header row, and a
@@ -84,10 +84,10 @@ not baked-in numbers):
 
 ```bash
 # Just open it -- Excel, LibreOffice Calc, or Google Sheets (import) all work
-cameronww7-spvs-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx
+spvs-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx
 ```
 
-Full docs: [`cameronww7-spvs-audit-workbook/README.md`](cameronww7-spvs-audit-workbook/README.md)
+Full docs: [`spvs-audit-workbook/README.md`](spvs-audit-workbook/README.md)
 
 ---
 
@@ -95,7 +95,7 @@ Full docs: [`cameronww7-spvs-audit-workbook/README.md`](cameronww7-spvs-audit-wo
 
 > Browse, search, and self-audit the whole standard without leaving your browser.
 
-**Author:** [cameronww7](https://github.com/cameronww7) · **Shape:** static HTML/CSS/JS, no server, no build, no dependencies · **Folder:** [`cameronww7-spvs-control-explorer/`](cameronww7-spvs-control-explorer/)
+**Author:** [Cameron-w-owasp](https://github.com/Cameron-w-owasp) · **Shape:** static HTML/CSS/JS, no server, no build, no dependencies · **Folder:** [`spvs-control-explorer/`](spvs-control-explorer/)
 
 Open one file and you get all 291 controls in a searchable, filterable,
 sortable table — filters live both in a sidebar and as dropdowns right in
@@ -126,10 +126,10 @@ column:**
 
 ```bash
 # Just open it directly -- file:// works
-cameronww7-spvs-control-explorer/spvs-control-explorer.html
+spvs-control-explorer/spvs-control-explorer.html
 ```
 
-Full docs: [`cameronww7-spvs-control-explorer/README.md`](cameronww7-spvs-control-explorer/README.md)
+Full docs: [`spvs-control-explorer/README.md`](spvs-control-explorer/README.md)
 
 ---
 
