@@ -5,6 +5,10 @@ community-built tools that **check or apply** OWASP SPVS controls against a
 real pipeline — self-assessment scripts, CI integrations, spreadsheets, or
 conversational assessment aids.
 
+Looking for what's already been built? See [`CATALOG.md`](CATALOG.md) for a
+tour of every tool here, with screenshots and quick-start snippets. This
+file covers how to contribute one of your own.
+
 ## How this differs from `community-controls/`
 
 [`community-controls/`](../community-controls/) is for proposing **new
@@ -21,11 +25,12 @@ standard; it helps someone apply it.
 
 - **New tool:** A new `<your-github-username>-<tool-name>/` folder
   implementing one or more "shapes" (CLI, GitHub Action, spreadsheet, web
-  app, Claude Code skill, etc.) plus a catalog row.
+  app, Claude Code skill, etc.) plus a [`CATALOG.md`](CATALOG.md) entry.
 - **Tool updates:** Bug fixes, additional control coverage, or new shapes
   added to an existing tool folder.
-- **Catalog edits:** Corrections to the catalog table itself (a broken
-  link, a stale controls-covered count) without touching tool code.
+- **Catalog edits:** Corrections to [`CATALOG.md`](CATALOG.md) itself (a
+  broken link, a stale coverage figure, a refreshed screenshot) without
+  touching tool code.
 
 ## Adding a New Tool
 
@@ -54,8 +59,9 @@ standard; it helps someone apply it.
      does audit data get stored, etc.)
    - The [disclaimer](#disclaimer) below, or a link to it
 
-5. Add one row to the [Catalog](#catalog) table in this file, in the same
-   PR — see [Catalog Columns](#catalog-columns) for what goes in each one.
+5. Add an entry for your tool to [`CATALOG.md`](CATALOG.md), in the same
+   PR — see [Catalog Entry Contents](#catalog-entry-contents) for what to
+   include, and the existing entries there for the expected format.
 
 6. Open a pull request against `main`. One tool per PR is preferred. Your
    description should address:
@@ -93,16 +99,25 @@ If your tool generates a bundled data snapshot (see step 3 above), keep
 the generator script alongside the data it produces, and document the
 regeneration command in that shape's README.
 
-### Catalog Columns
+### Catalog Entry Contents
 
-| Column | What to enter |
+`CATALOG.md` is one section per tool, not a flat table — look at the
+existing entries for tone and formatting, but each one should include:
+
+| Piece | What to include |
 |---|---|
-| `Tool` | A short, lowercase-hyphenated name matching your folder (without the username prefix) |
-| `Author` | A link to your GitHub profile |
-| `Shape(s)` | What it is: CLI, GitHub Action, Claude Code skill, Excel workbook, static HTML/JS, etc. — comma-separated if more than one |
-| `Stages Covered` | Which SPVS pipeline stages it addresses (Plan, Develop, Integrate, Release, Operate) |
-| `Controls Covered` | SPVS version, level(s), and a rough coverage figure, e.g. `SPVS 2.0 Level 1 — 14/85 automated, 85/85 via guided review` |
-| `Link` | Relative link to your tool's folder |
+| Heading + tagline | Your tool's name as a heading, and a one-line italic/blockquote pitch under it |
+| Metadata line | Author (linked), Shape(s), and a relative link to your folder |
+| Pitch paragraph | A few sentences on what it does and why it's useful |
+| Coverage table | SPVS version, level(s), stages, and how much is automated vs. guided |
+| Feature list or quick start | A short code block showing how to run it, and/or a bullet list of key features |
+| Screenshot(s) | Encouraged for anything visual (a web app, a spreadsheet) — not practical for every shape, skip it if it wouldn't add anything |
+| Link to full docs | Point back to your folder's own README for the details |
+
+If your tool has screenshots, save them under
+[`assets/screenshots/`](assets/screenshots/) with a filename prefixed by
+your tool's name, and reference them with a relative path and descriptive
+alt text.
 
 ### Example: Adding a New Tool
 
@@ -115,21 +130,35 @@ community-tools/octocat-spvs-slack-digest/
 ```
 
 **`README.md` excerpt:**
-> # spvs-slack-digest
->
-> **Author:** [octocat](https://github.com/octocat)
-> **Controls covered:** reads any `spvs-level1-checker` or
-> `spvs-control-explorer` export JSON — coverage depends on your own audit
-> **Shape:** CLI (cron-friendly script)
->
-> Posts a weekly Slack summary of your SPVS audit progress (counts by
-> status, newly-stale reviews) by reading an exported audit JSON. Does not
-> call any SPVS or OWASP service — only your own Slack webhook.
+```markdown
+# spvs-slack-digest
 
-**Catalog row added:**
+**Author:** [octocat](https://github.com/octocat)
+**Controls covered:** reads any `spvs-level1-checker` or
+`spvs-control-explorer` export JSON — coverage depends on your own audit
+**Shape:** CLI (cron-friendly script)
+
+Posts a weekly Slack summary of your SPVS audit progress (counts by
+status, newly-stale reviews) by reading an exported audit JSON. Does not
+call any SPVS or OWASP service — only your own Slack webhook.
 ```
-| spvs-slack-digest | [octocat](https://github.com/octocat) | CLI | N/A (reporting layer) | Reads any exported audit JSON | [`octocat-spvs-slack-digest/`](octocat-spvs-slack-digest/) |
+
+**`CATALOG.md` entry added:**
+````markdown
+## spvs-slack-digest
+
+> Get a Slack ping before anyone asks "so how's the audit going?"
+
+**Author:** [octocat](https://github.com/octocat) · **Shape:** CLI ·
+**Folder:** [`octocat-spvs-slack-digest/`](octocat-spvs-slack-digest/)
+
+Posts a weekly Slack summary of your SPVS audit progress by reading an
+exported audit JSON from either existing tool.
+
+```bash
+python digest.py --export spvs-audit-export.json --webhook "$SLACK_WEBHOOK_URL"
 ```
+````
 
 **PR description:**
 > **What this does:** Reads a `spvs-control-explorer` or `spvs-level1-checker`
@@ -144,21 +173,13 @@ community-tools/octocat-spvs-slack-digest/
 > **Data/privacy:** Runs locally or in your own CI; only outbound call is
 > to the Slack webhook URL you configure. No data sent anywhere else.
 
-## Catalog
-
-| Tool | Author | Shape(s) | Stages Covered | Controls Covered | Link |
-|---|---|---|---|---|---|
-| spvs-level1-checker | [cameronww7](https://github.com/cameronww7) | CLI, GitHub Action, Claude Code skill | Plan, Develop, Integrate, Release, Operate | SPVS 2.0 Level 1 — 14/85 automated, 85/85 via guided review | [`cameronww7-spvs-level1-checker/`](cameronww7-spvs-level1-checker/) |
-| spvs-audit-workbook | [cameronww7](https://github.com/cameronww7) | Excel workbook | Plan, Develop, Integrate, Release, Operate | SPVS 2.0 — all 291 controls, Levels 1-3 | [`cameronww7-spvs-audit-workbook/`](cameronww7-spvs-audit-workbook/) |
-| spvs-control-explorer | [cameronww7](https://github.com/cameronww7) | Static HTML/JS (browser-based) | Plan, Develop, Integrate, Release, Operate | SPVS 2.0 — all 291 controls, Levels 1-3 | [`cameronww7-spvs-control-explorer/`](cameronww7-spvs-control-explorer/) |
-
 ## For Maintainers: Reviewing a New Tool PR
 
 1. Confirm the folder follows the `<github-username>-<tool-name>/`
    convention and includes a README covering what's listed in step 4 of
    [Adding a New Tool](#adding-a-new-tool), including the disclaimer.
-2. Confirm the catalog row was added in the same PR and matches the
-   columns in [Catalog Columns](#catalog-columns).
+2. Confirm a [`CATALOG.md`](CATALOG.md) entry was added in the same PR,
+   following the structure in [Catalog Entry Contents](#catalog-entry-contents).
 3. If the tool bundles control metadata, confirm the README documents a
    regeneration command tied to the source release CSV, so it doesn't
    silently drift out of date.
