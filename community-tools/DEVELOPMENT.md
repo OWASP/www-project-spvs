@@ -61,6 +61,34 @@ the replacement didn't change behavior.
   `@returns` only when genuinely non-obvious) for any function whose
   inputs/outputs aren't clear from its name and call site.
 
+## Claude Code skill format
+
+For any `SKILL.md` in this repo (not just `spvs-level1-checker/skill/`):
+
+- Frontmatter `description` front-loads trigger phrases, the literal
+  words/phrases a user might type, tool names, task shapes, rather than
+  just summarizing what the skill does. That field is the only thing
+  Claude reads to decide whether to reach for the skill.
+- Body structure: `## Why this skill exists` (the motivating problem),
+  `## When to use this` (bullet triggers, a human-skimmable mirror of the
+  frontmatter description), `## Step 0: Prerequisite check` (verify
+  whatever the skill depends on before doing real work, and say so plainly
+  if something's missing rather than failing confusingly partway through),
+  then numbered `## Step N: ...` sections for the actual process.
+- If the skill produces a structured report or any fixed-format output,
+  give it its own `### Voice` subsection (tone rules specific to this
+  skill's task) and a `### Format` subsection with the *exact* output
+  template in a code fence, not a prose description of what the output
+  should contain.
+- A full-report-producing skill (as opposed to a short verdict/answer)
+  ends with an explicit step offering to save the output to a path the
+  user names, never writing a file without asking first.
+- Pair every `SKILL.md` with a `README.md`: `SKILL.md` is what Claude
+  reads, `README.md` is what a human reads before installing it, structured
+  as Overview -> Prerequisites -> Installation -> Usage -> Example output
+  -> Limitations (plus a `## Maintenance` section if the skill bundles any
+  generated/regeneratable data, same convention as the rest of this file).
+
 ## File layout
 
 - A tool's folder is named `<tool-name>/`, no username prefix -- see the
