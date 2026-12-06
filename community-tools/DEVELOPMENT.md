@@ -84,10 +84,23 @@ For any `SKILL.md` in this repo (not just `spvs-level1-checker/skill/`):
   ends with an explicit step offering to save the output to a path the
   user names, never writing a file without asking first.
 - Pair every `SKILL.md` with a `README.md`: `SKILL.md` is what Claude
-  reads, `README.md` is what a human reads before installing it, structured
-  as Overview -> Prerequisites -> Installation -> Usage -> Example output
-  -> Limitations (plus a `## Maintenance` section if the skill bundles any
-  generated/regeneratable data, same convention as the rest of this file).
+  reads (plain heading, no art/badges there), `README.md` is what a human
+  reads before installing it. The README gets the full presentation
+  treatment: an ASCII banner (figlet `big` font) of the skill's title, an
+  italic accent line ("Accent: [color]. [why, tied to what the skill
+  actually does]"), a title heading with one fitting emoji, a bold
+  **Operational Title: ...** one-liner, an italic positioning line naming
+  what this skill is part of
+  and when to reach for it, then shields.io badges (Claude Code Skill,
+  a skill-specific metric, a Focus badge, License). Body sections:
+  Overview -> How it flows (an ASCII box-flowchart mirroring the SKILL.md
+  steps) -> Prerequisites -> Installation -> Usage (literal trigger-phrase
+  examples in fenced blocks) -> Example run -> a coverage/capability table
+  -> Limitations -> a cross-reference section to any related tool/skill in
+  this repo -> `## Maintenance` (if the skill bundles generated data) ->
+  `## License`. Adapt repo-specific conventions (no OWASP marketplace
+  plugin exists here, so "Installation" is a manual copy, not a
+  `/plugin install` command) rather than copying them literally.
 
 ## File layout
 
