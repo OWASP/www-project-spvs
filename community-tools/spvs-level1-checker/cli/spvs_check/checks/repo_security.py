@@ -8,6 +8,8 @@ token (403), not a judgment about the control itself.
 
 from __future__ import annotations
 
+from spvs_check.workflow_analysis import get_branch_protection
+
 
 def _get_repo(client, owner: str, repo: str):
     return client.get(f"/repos/{owner}/{repo}")
@@ -103,12 +105,20 @@ def check_v3_7_4_dependency_scanning_enabled(client, ctx: dict) -> dict:
 
 
 def check_v3_7_17_branch_protection(client, ctx: dict) -> dict:
-    """V3.7.17 Branch Protection Rule Enforcement on the repo's default branch."""
-    owner, repo = ctx["owner"], ctx["repo"]
+    """V3.7.17 Branch Protection Rule Enforcement on the repo's default branch.
+
+    Looks past `required_pull_request_reviews` at the settings that decide
+    whether the rule can be walked around: force pushes and deletions
+    rewrite history regardless of how many reviews were required, and
+    `enforce_admins` is what stops the rule applying to everyone except the
+    people most able to bypass it. A branch requiring two reviews while
+    allowing force pushes is not a protected branch.
+    """
     branch = ctx.get("default_branch")
     if not branch:
         return {"status": "error", "confidence": "high", "evidence": "Default branch unknown; could not resolve repo."}
-    status, body = client.get(f"/repos/{owner}/{repo}/branches/{branch}/protection")
+
+    status, body = get_branch_protection(client, ctx)
     if status == 404:
         return {
             "status": "fail",
@@ -121,20 +131,51 @@ def check_v3_7_17_branch_protection(client, ctx: dict) -> dict:
             "confidence": "high",
             "evidence": "GET .../protection returned 403; token lacks admin access on this repo.",
         }
-    if status != 200 or body is None:
+    if status != 200 or not isinstance(body, dict):
         return {"status": "error", "confidence": "high", "evidence": f"GET .../protection returned {status}."}
+
     required_reviews = body.get("required_pull_request_reviews")
-    if required_reviews:
-        count = required_reviews.get("required_approving_review_count", 0)
+    review_count = (required_reviews or {}).get("required_approving_review_count", 0)
+    required_checks = body.get("required_status_checks") or {}
+    contexts = list(required_checks.get("contexts") or [])
+    contexts += [c["context"] for c in required_checks.get("checks") or [] if isinstance(c, dict) and c.get("context")]
+
+    # These three default to permissive when absent from the payload.
+    enforce_admins = bool((body.get("enforce_admins") or {}).get("enabled"))
+    allow_force_pushes = bool((body.get("allow_force_pushes") or {}).get("enabled"))
+    allow_deletions = bool((body.get("allow_deletions") or {}).get("enabled"))
+
+    weaknesses = []
+    if not required_reviews:
+        weaknesses.append("pull request reviews are not required")
+    if not contexts:
+        weaknesses.append("no required status checks")
+    if allow_force_pushes:
+        weaknesses.append("force pushes are allowed, so history can be rewritten")
+    if allow_deletions:
+        weaknesses.append("branch deletion is allowed")
+    if not enforce_admins:
+        weaknesses.append("administrators are exempt (enforce_admins is off)")
+
+    detail = (
+        f"Branch protection on {branch!r}: {review_count} required review(s), "
+        f"{len(contexts)} required status check(s)."
+    )
+
+    if not weaknesses:
+        return {"status": "pass", "confidence": "high", "evidence": f"{detail} No bypass paths found."}
+    if required_reviews and not allow_force_pushes and not allow_deletions:
+        # Reviews required and history protected: the control's core intent
+        # is met, with gaps worth naming rather than failing over.
         return {
-            "status": "pass",
-            "confidence": "high",
-            "evidence": f"Branch protection on {branch!r} requires {count} approving review(s) before merge.",
+            "status": "needs_review",
+            "confidence": "medium",
+            "evidence": f"{detail} Gaps: {'; '.join(weaknesses)}.",
         }
     return {
-        "status": "needs_review",
-        "confidence": "medium",
-        "evidence": f"Branch protection exists on {branch!r} but does not require pull request reviews.",
+        "status": "fail",
+        "confidence": "high",
+        "evidence": f"{detail} Protection can be bypassed: {'; '.join(weaknesses)}.",
     }
 
 

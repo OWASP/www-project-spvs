@@ -1,16 +1,21 @@
 """Heuristic checks that inspect workflow YAML / manifest file contents.
 
-These never return a hard pass/fail — the evidence is circumstantial (text
-pattern matches), so every result here is "needs_review" or "skipped", per
-the project convention of not overclaiming automation on heuristic checks.
+These never return a hard pass/fail on a clean scan -- the evidence is
+circumstantial (pattern matches), so absence of a hit means "this pattern
+found nothing", not "the workflow is safe". A hit is stronger than a miss,
+and the confidence field says which you're looking at.
+
+Workflow files are read through workflow_analysis.get_workflow_index(),
+which fetches and parses them once per run for every check that needs them.
 """
 
 from __future__ import annotations
 
-import base64
 import re
 
-import yaml  # structural parsing of `run:` step bodies -- see requirements.txt for why
+import yaml
+
+from spvs_check.workflow_analysis import get_file_text, get_workflow_index
 
 # Matches a GitHub Actions expression referencing an untrusted input
 # (PR title/body, branch name, workflow_dispatch input) directly inside
@@ -29,41 +34,6 @@ _LOCKFILE_INSTALL_HINTS = {
 _NON_EXACT_INSTALL_HINTS = ["npm install", "yarn add", "pip install "]
 
 
-def _list_workflow_files(client, owner: str, repo: str) -> list[str]:
-    """List .yml/.yaml paths directly under .github/workflows/ (non-recursive, matches GitHub's own layout)."""
-    status, body = client.get(f"/repos/{owner}/{repo}/contents/.github/workflows")
-    if status != 200 or not isinstance(body, list):
-        return []
-    return [item["path"] for item in body if item.get("name", "").endswith((".yml", ".yaml"))]
-
-
-def _fetch_file_text(client, owner: str, repo: str, path: str) -> str | None:
-    """Fetch and decode a single file's contents via the Contents API (base64-encoded in the response)."""
-    status, body = client.get(f"/repos/{owner}/{repo}/contents/{path}")
-    if status != 200 or not body or body.get("encoding") != "base64":
-        return None
-    try:
-        return base64.b64decode(body["content"]).decode("utf-8", errors="replace")
-    except Exception:
-        return None
-
-
-def _iter_run_steps(workflow_yaml: dict):
-    """Yield each `run:` step's shell text from a parsed workflow dict.
-
-    Walking the parsed structure (rather than scanning raw lines for the
-    word "run:") is what lets this correctly skip `run:` text that appears
-    inside comments, other string fields, or multi-line scalars -- the
-    reason this check depends on a real YAML parser instead of regex alone.
-    """
-    for job in (workflow_yaml.get("jobs") or {}).values():
-        if not isinstance(job, dict):
-            continue
-        for step in job.get("steps") or []:
-            if isinstance(step, dict) and "run" in step:
-                yield step["run"]
-
-
 def check_v3_1_6_unsafe_interpolation(client, ctx: dict) -> dict:
     """V3.1.6 No Interpolation of External Text into Pipeline Commands.
 
@@ -71,26 +41,20 @@ def check_v3_1_6_unsafe_interpolation(client, ctx: dict) -> dict:
     it only proves this particular regex found nothing, not that the
     workflow is safe. A hit is stronger (medium confidence) since it's a
     concrete pattern match pointing at specific files to review.
+
+    Structural, not textual: it walks parsed `run:` step bodies, so `run:`
+    appearing inside a comment or another string field can't produce a
+    false positive.
     """
-    owner, repo = ctx["owner"], ctx["repo"]
-    paths = _list_workflow_files(client, owner, repo)
-    if not paths:
+    index = get_workflow_index(client, ctx)
+    if index.is_empty:
         return {"status": "skipped", "confidence": "high", "evidence": "No .github/workflows/*.yml files found."}
 
-    flagged = []
-    for path in paths:
-        text = _fetch_file_text(client, owner, repo, path)
-        if text is None:
-            continue
-        try:
-            parsed = yaml.safe_load(text)
-        except yaml.YAMLError:
-            continue
-        if not isinstance(parsed, dict):
-            continue
-        for run_text in _iter_run_steps(parsed):
-            if _UNSAFE_INTERPOLATION_RE.search(run_text):
-                flagged.append(path)
+    flagged = sorted({
+        step.workflow_path
+        for step in index.steps()
+        if step.run and _UNSAFE_INTERPOLATION_RE.search(step.run)
+    })
 
     if flagged:
         return {
@@ -99,14 +63,15 @@ def check_v3_1_6_unsafe_interpolation(client, ctx: dict) -> dict:
             "evidence": (
                 f"Found {len(flagged)} workflow file(s) with a `run:` step interpolating untrusted "
                 f"expressions (github.event.*, github.head_ref, inputs.*) directly into shell text: "
-                f"{', '.join(flagged[:10])}{'...' if len(flagged) > 10 else ''}."
+                f"{', '.join(flagged[:10])}{'...' if len(flagged) > 10 else ''}. "
+                "Pass these through `env:` and reference them as quoted shell variables instead."
             ),
         }
     return {
         "status": "needs_review",
         "confidence": "low",
-        "evidence": f"Scanned {len(paths)} workflow file(s); no obvious unsafe interpolation pattern matched. "
-        "Manual review still recommended — this is a text-pattern heuristic, not a parser.",
+        "evidence": f"Scanned {len(index.workflows)} workflow file(s); no obvious unsafe interpolation pattern "
+        "matched. Manual review still recommended — this is a pattern heuristic, not a proof.",
     }
 
 
@@ -114,22 +79,18 @@ def check_v3_1_7_lockfile_exact_install(client, ctx: dict) -> dict:
     """V3.1.7 Lockfile-Exact Dependency Installation -- plain text search (not YAML-structured)
     since install commands appear as free-form shell text inside `run:` steps either way.
     """
-    owner, repo = ctx["owner"], ctx["repo"]
-    paths = _list_workflow_files(client, owner, repo)
-    if not paths:
+    index = get_workflow_index(client, ctx)
+    if index.is_empty:
         return {"status": "skipped", "confidence": "high", "evidence": "No .github/workflows/*.yml files found."}
 
     exact_hits, loose_hits = [], []
-    for path in paths:
-        text = _fetch_file_text(client, owner, repo, path)
-        if text is None:
-            continue
+    for workflow in index.workflows:
         for hint in _LOCKFILE_INSTALL_HINTS:
-            if hint in text:
-                exact_hits.append((path, hint))
+            if hint in workflow.text:
+                exact_hits.append((workflow.path, hint))
         for hint in _NON_EXACT_INSTALL_HINTS:
-            if hint in text and "npm ci" not in text:
-                loose_hits.append((path, hint))
+            if hint in workflow.text and "npm ci" not in workflow.text:
+                loose_hits.append((workflow.path, hint))
 
     if exact_hits and not loose_hits:
         return {
@@ -156,9 +117,8 @@ def check_v2_6_3_dependency_pinning(client, ctx: dict) -> dict:
     Only checks these two manifest types -- extending to others (Gemfile,
     go.mod, etc.) would mean adding their own pin-detection regex below.
     """
-    owner, repo = ctx["owner"], ctx["repo"]
-    pkg_json = _fetch_file_text(client, owner, repo, "package.json")
-    requirements_txt = _fetch_file_text(client, owner, repo, "requirements.txt")
+    pkg_json = get_file_text(client, ctx, "package.json")
+    requirements_txt = get_file_text(client, ctx, "requirements.txt")
 
     if pkg_json is None and requirements_txt is None:
         return {
@@ -190,4 +150,3 @@ def check_v2_6_3_dependency_pinning(client, ctx: dict) -> dict:
         "confidence": "medium",
         "evidence": "All scanned dependency entries in package.json/requirements.txt appear exactly pinned.",
     }
-

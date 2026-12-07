@@ -15,7 +15,14 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from spvs_check.checks import org_level, release_controls, repo_security, workflow_inspection
+from spvs_check.checks import (
+    ci_scanners,
+    org_level,
+    release_controls,
+    repo_security,
+    secrets_handling,
+    workflow_inspection,
+)
 
 DATA_CSV = Path(__file__).parent / "data" / "level1_controls.csv"
 
@@ -45,19 +52,36 @@ def _load_control_metadata() -> dict[str, dict]:
 CONTROL_METADATA: dict[str, dict] = _load_control_metadata()
 
 # req_id -> check_fn(client, ctx) -> {"status": ..., "confidence": ..., "evidence": ...}
+# Grouped by stage, matching the order the controls appear in the standard.
 CHECK_REGISTRY: dict[str, callable] = {
+    # Plan
     "V1.3.6": org_level.check_v1_3_6_org_mfa_required,
     "V1.3.12": org_level.check_v1_3_12_default_workflow_permissions,
     "V1.8.1": org_level.check_v1_8_1_rbac_in_version_control,
+    "V1.8.2": secrets_handling.check_v1_8_2_ignore_file_coverage,
+    # Develop
     "V2.5.1": repo_security.check_v2_5_1_secret_scanning_enabled,
     "V2.6.3": workflow_inspection.check_v2_6_3_dependency_pinning,
+    # Integrate (CI*)
     "V3.1.6": workflow_inspection.check_v3_1_6_unsafe_interpolation,
     "V3.1.7": workflow_inspection.check_v3_1_7_lockfile_exact_install,
+    "V3.4.1": secrets_handling.check_v3_4_1_secrets_manager,
+    "V3.4.2": secrets_handling.check_v3_4_2_secret_visibility,
+    "V3.4.3": secrets_handling.check_v3_4_3_secret_masking,
     "V3.7.1": repo_security.check_v3_7_1_code_scanning_enabled,
+    "V3.7.2": ci_scanners.check_v3_7_2_sast_currency,
     "V3.7.4": repo_security.check_v3_7_4_dependency_scanning_enabled,
+    "V3.7.5": ci_scanners.check_v3_7_5_sca_currency,
     "V3.7.7": repo_security.check_v3_7_7_secrets_detection_enabled,
+    "V3.7.8": ci_scanners.check_v3_7_8_secrets_currency,
+    "V3.7.10": ci_scanners.check_v3_7_10_iac_scanning,
+    "V3.7.11": ci_scanners.check_v3_7_11_iac_currency,
+    "V3.7.14": ci_scanners.check_v3_7_14_dast,
     "V3.7.17": repo_security.check_v3_7_17_branch_protection,
+    "V3.7.22": ci_scanners.check_v3_7_22_lint_in_ci,
+    "V3.7.23": ci_scanners.check_v3_7_23_lint_gates_merge,
     "V3.13.7": repo_security.check_v3_13_7_immutable_release_tags,
+    # Release (CD*)
     "V4.5.4": release_controls.check_v4_5_4_human_approval_gate,
     "V4.9.1": release_controls.check_v4_9_1_prompt_version_control,
 }

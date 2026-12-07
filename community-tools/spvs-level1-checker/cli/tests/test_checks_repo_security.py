@@ -31,13 +31,37 @@ def test_secrets_detection_requires_push_protection(fake_client_factory):
     assert "push_protection" in result["evidence"]
 
 
-def test_branch_protection_with_required_reviews_passes(fake_client_factory):
+def test_branch_protection_fully_configured_passes(fake_client_factory):
+    client = fake_client_factory(
+        {"/repos/acme/widgets/branches/main/protection": (200, _load("branch_protection_full.json"))}
+    )
+    ctx = {"owner": "acme", "repo": "widgets", "default_branch": "main"}
+    result = repo_security.check_v3_7_17_branch_protection(client, ctx)
+    assert result["status"] == "pass"
+    assert "No bypass paths found" in result["evidence"]
+
+
+def test_branch_protection_reviews_only_is_not_a_clean_pass(fake_client_factory):
+    """Reviews alone leave admins exempt and nothing gating; that is a gap, not a pass."""
     client = fake_client_factory(
         {"/repos/acme/widgets/branches/main/protection": (200, _load("branch_protection_with_reviews.json"))}
     )
     ctx = {"owner": "acme", "repo": "widgets", "default_branch": "main"}
     result = repo_security.check_v3_7_17_branch_protection(client, ctx)
-    assert result["status"] == "pass"
+    assert result["status"] == "needs_review"
+    assert "no required status checks" in result["evidence"]
+    assert "enforce_admins is off" in result["evidence"]
+
+
+def test_branch_protection_allowing_force_push_fails(fake_client_factory):
+    """Force pushes rewrite history regardless of how many reviews were required."""
+    client = fake_client_factory(
+        {"/repos/acme/widgets/branches/main/protection": (200, _load("branch_protection_force_push_allowed.json"))}
+    )
+    ctx = {"owner": "acme", "repo": "widgets", "default_branch": "main"}
+    result = repo_security.check_v3_7_17_branch_protection(client, ctx)
+    assert result["status"] == "fail"
+    assert "force pushes are allowed" in result["evidence"]
 
 
 def test_branch_protection_missing_fails(fake_client_factory):
