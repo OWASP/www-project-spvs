@@ -51,7 +51,7 @@ standard; it helps someone apply it.
    dependency, style, and security conventions. If it reproduces control
    metadata (names, descriptions, levels, tags) from a release CSV, bundle
    a generated snapshot rather than requiring the SPVS repo to be checked
-   out at runtime — see [`spvs-level1-checker/skill/README.md`](spvs-level1-checker/skill/README.md#maintenance)
+   out at runtime — see [`spvs-level1-checker/spvs-level1-self-assessment/README.md`](spvs-level1-checker/spvs-level1-self-assessment/README.md#maintenance)
    for a worked example of this pattern, including the regeneration
    command.
 
@@ -96,7 +96,7 @@ community-tools/<tool-name>/
     README.md
   github-action/             # e.g. a reusable GitHub Action wrapping the CLI
     README.md
-  skill/                     # e.g. a Claude Code skill
+  <skill-name>/              # e.g. a Claude Code skill (folder named for the skill)
     README.md
 ```
 

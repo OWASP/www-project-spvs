@@ -63,12 +63,22 @@ the replacement didn't change behavior.
 
 ## Claude Code skill format
 
-For any `SKILL.md` in this repo (not just `spvs-level1-checker/skill/`):
+For any `SKILL.md` in this repo (not just the one under
+`spvs-level1-checker/`):
 
+- The folder is named for the skill's `name` field. A skill is installed
+  by copying its folder into `~/.claude/skills/`, so a mismatch means the
+  install command has to rename it, and any relative path in `SKILL.md`
+  pointing outside the folder is dead once it's there. Write `SKILL.md` so
+  it stands alone: refer to sibling tools by name, not by `../path`.
 - Frontmatter `description` front-loads trigger phrases, the literal
   words/phrases a user might type, tool names, task shapes, rather than
   just summarizing what the skill does. That field is the only thing
   Claude reads to decide whether to reach for the skill.
+- Frontmatter `allowed-tools` enforces whatever the skill's prose claims
+  about its own blast radius. A skill that says "read-only, never modifies
+  your repo" while holding every tool is relying on instructions where a
+  constraint is available.
 - Body structure: `## Why this skill exists` (the motivating problem),
   `## When to use this` (bullet triggers, a human-skimmable mirror of the
   frontmatter description), `## Step 0: Prerequisite check` (verify
@@ -134,3 +144,28 @@ Worth a deliberate check whenever you touch code here:
   context (a local CLI the user points at their own target isn't the same
   threat model as a server accepting requests from anyone) -- or fix it if
   it actually is one.
+- Every outbound request sets a timeout. Without one, `requests` waits
+  forever, which in CI means a hung connection silently consumes the
+  job's whole time budget instead of failing.
+- **Never interpolate `${{ ... }}` into a GitHub Actions `run:` body.**
+  Pass values through `env:` and read them as quoted shell variables.
+  A caller can wire any action input to `github.event.*`, which an
+  attacker controls, so an inline expression splices attacker text into
+  shell source. (This repo shipped that bug; see the fix in
+  `spvs-level1-checker/github-action/action.yml`.) Pin third-party
+  actions to a full commit SHA, not a mutable tag.
+- **Validate anything read back from a file, including your own tool's
+  export format.** A file the user merely opened is untrusted input. An
+  unvalidated status field in an import once propagated `NaN` through
+  every metric in the control explorer's dashboard.
+- **Guard against spreadsheet formula injection** anywhere this code
+  writes a `.csv` or `.xlsx` that someone else will open. Excel and Sheets
+  execute a cell beginning with `=`, `+`, `-` or `@`. Use XlsxWriter's
+  typed `write_string`/`write_number` rather than the generic `write()`,
+  and prefix a `'` on CSV cells that start with those characters.
+- Prefer a Content-Security-Policy on any HTML tool, even one opened from
+  `file://`. `default-src 'none'` plus the few sources actually needed
+  turns "this tool sends nothing anywhere" from a claim in the README into
+  something the browser enforces. Keeping `'unsafe-inline'` out of
+  `style-src` means applying dynamic styles through the CSSOM
+  (`node.style.width = ...`) rather than through style attributes.

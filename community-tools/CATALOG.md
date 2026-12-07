@@ -41,8 +41,8 @@ pretending it isn't there: one shared checking engine, three ways to use it.
 - **GitHub Action** (`github-action/`) — a thin wrapper around the same
   CLI, so the identical checks run in your own CI on a schedule or
   `workflow_dispatch`.
-- **Claude Code skill** (`skill/`) — reads the CLI's JSON (if you have one)
-  and walks you through the remaining 71 controls conversationally,
+- **Claude Code skill** (`spvs-level1-self-assessment/`) — reads the CLI's JSON (if you have one)
+  and walks you through the remaining 59 controls conversationally,
   producing one combined report either way.
 
 ```bash

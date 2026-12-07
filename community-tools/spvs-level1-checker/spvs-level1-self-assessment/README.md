@@ -31,58 +31,68 @@ Walks a user through every OWASP SPVS 2.0 Level 1 control an API can't check, an
 A Claude Code skill that walks you through a full OWASP SPVS 2.0 Level 1
 self-assessment, control by control, and merges the result with any
 automated findings from the companion CLI into one unified report you can
-keep and re-run over time.
+keep, resume, and re-run over time.
 
 ## Overview
 
-Of the 85 Level 1 controls, the [`spvs-level1-checker`](../cli/) CLI
-automates 14 of them against a live GitHub repo or org, branch protection,
-secret scanning, org MFA, and a handful of others. The other 71 are policy
-and process controls: no API tells you whether a secrets policy exists, or
+Of the 85 Level 1 controls, the `spvs-check` CLI automates 26 against a
+live GitHub repo or org — branch protection, secret scanning, org MFA,
+lint and IaC scanning in CI, and others. The other 59 are policy and
+process controls: no API tells you whether a secrets policy exists, or
 whether developers acknowledged it. This skill is the conversational half
 of that split. It interviews the user on whatever the CLI can't check (or
 on all 85, if the CLI was never run), and produces one combined report in
 the same schema and Markdown format the CLI itself uses.
 
-It's read-only and advisory. It never modifies the user's repo or
-pipeline, it only produces a report.
+It's read-only and advisory. It never modifies your repo or pipeline — the
+skill's frontmatter restricts it to read tools plus the single write you
+explicitly ask for when saving the report.
 
 ## How it flows
 
 ```
     ┌──────────────────────────────────────────┐
-    │ Do you already have a spvs-check         │
-    │ CLI report.json?                         │
+    │ Do you already have a report?            │
+    │ (spvs-check CLI, or a partial one from   │
+    │  a previous session)                     │
     └──────────────────────────────────────────┘
                │                    │
               yes                  no
                │                    │
                ▼                    │
     ┌──────────────────────────┐    │
-    │ 1. Confirm the CLI's 14  │    │
-    │ automated results        │    │
-    │ (don't re-derive them)   │    │
+    │ 1. Check schema, age and │    │
+    │ partial progress, then   │    │
+    │ confirm what's already   │    │
+    │ answered (don't redo it) │    │
     └──────────────────────────┘    │
                │                    │
                └─────────┬──────────┘
                          ▼
     ┌──────────────────────────────────────────┐
-    │ 2. Interview on everything left          │
-    │ (up to all 85), one control at a time:   │
-    │ status + a one-line evidence note        │
+    │ 2. Interview on everything left, one     │
+    │ sub-category at a time — "does this      │
+    │ whole group apply?" first, then status   │
+    │ plus an evidence note per control        │
     └──────────────────────────────────────────┘
                          │
                          ▼
     ┌──────────────────────────────────────────┐
-    │ 3. Merge CLI + interview results into    │
-    │ one JSON report and a matching           │
-    │ Markdown rendering                       │
+    │ 3. Merge into one JSON report and a      │
+    │ matching Markdown rendering              │
     └──────────────────────────────────────────┘
                          │
                          ▼
     ┌──────────────────────────────────────────┐
-    │ Offer to save both files                 │
-    │ (never written without a path you give)  │
+    │ 4. Say what to fix first — the failures, │
+    │ in the standard's own stage order        │
+    └──────────────────────────────────────────┘
+                         │
+                         ▼
+    ┌──────────────────────────────────────────┐
+    │ 5. Offer to save both files              │
+    │ (never written without a path you give,  │
+    │  never overwritten without confirming)   │
     └──────────────────────────────────────────┘
 ```
 
@@ -90,26 +100,28 @@ pipeline, it only produces a report.
 
 - A Claude Code installation that reads skills from `.claude/skills/`
   (project-level) or `~/.claude/skills/` (user-level).
-- Nothing else required to run the manual walkthrough. A
-  `spvs-check` CLI `report.json` (see [`../cli`](../cli/)) is optional,
-  if present, it pre-fills the 14 automatable controls so the skill only
-  interviews the user on the rest.
+- Nothing else is required to run the manual walkthrough. A `spvs-check`
+  CLI `report.json` is optional — if present, it pre-fills the 26
+  automatable controls so the skill only interviews you on the rest.
 
 ## Installation
 
-Copy (or symlink) this folder into your skills directory:
+Copy (or symlink) this folder into your skills directory. The folder name
+matches the skill's `name`, so it can be copied as-is:
 
 ```bash
 # personal, applies in every project
-cp -r skill ~/.claude/skills/spvs-level1-self-assessment
+cp -r spvs-level1-self-assessment ~/.claude/skills/
 
 # project-level, this repo only
 mkdir -p .claude/skills
-cp -r skill .claude/skills/spvs-level1-self-assessment
+cp -r spvs-level1-self-assessment .claude/skills/
 ```
 
-Claude Code picks up skills from either location automatically, no
-restart or manual registration required.
+Claude Code picks up skills from either location automatically — no
+restart or manual registration required. The skill is self-contained:
+everything it reads lives in `references/`, so it works the same whether
+or not the rest of this repo came along with it.
 
 ## Usage
 
@@ -125,6 +137,10 @@ Help me finish the controls my spvs-check report didn't cover
 
 ```
 Am I SPVS compliant?
+```
+
+```
+Pick up the SPVS assessment we started last month
 ```
 
 ### Example run
@@ -158,28 +174,46 @@ Am I SPVS compliant?
 
 | Source | Controls | How |
 |---|---|---|
-| CLI (optional, if you have a `report.json`) | 14 | Automated GitHub API checks, confirmed here rather than re-derived |
-| This skill | Up to 71 (or all 85 with no CLI report) | Conversational interview, one control at a time, with an evidence note |
+| CLI (optional, if you have a `report.json`) | 26 | Automated GitHub API checks, confirmed here rather than re-derived |
+| This skill | Up to 59 (or all 85 with no CLI report) | Conversational interview, one sub-category at a time, with an evidence note |
+
+The exact split is not hardcoded here — `references/control-to-tool-map.csv`
+is generated from the CLI's own check registry, so it stays correct as
+checks are added.
+
+## What it won't do
+
+- **Record a secret.** If you paste a credential as evidence, the skill
+  says so and records where the secret lives instead. A conversation about
+  secrets policy is exactly where that happens, which is why it's an
+  explicit rule rather than a hope.
+- **Write a file you didn't name**, or overwrite one without asking. A
+  previous assessment is the thing worth diffing against.
+- **Modify your repo or pipeline.** The frontmatter's `allowed-tools`
+  enforces this rather than relying on instructions alone.
 
 ## Limitations
 
 - Bundled control data (`references/level1-controls.csv`) is a point-in-
-  time snapshot, not a live read of the SPVS repo, see
+  time snapshot, not a live read of the SPVS repo — see
   [Maintenance](#maintenance) below for keeping it current.
-- Only reads a CLI report if the user already has one, this skill doesn't
+- It only reads a CLI report if you already have one; this skill doesn't
   call the GitHub API itself.
-- Evidence notes are only as good as what the user provides, this is a
-  self-assessment aid, not an independent verification of the user's
-  claims the way the CLI's automated checks are.
-- Never claim OWASP endorsement or official certification, this produces
-  a community self-assessment report, not a compliance certificate.
+- Evidence notes are only as good as what you provide. This is a
+  self-assessment aid, not independent verification the way the CLI's
+  automated checks are.
+- It is not an OWASP endorsement or an official certification. This
+  produces a community self-assessment report, not a compliance
+  certificate.
 
 ## Related tools in this toolkit
 
-- [`../cli/`](../cli/) automates 14 of the 85 controls against a live
+- [`../cli/`](../cli/) automates 26 of the 85 controls against a live
   GitHub repo/org.
 - [`../github-action/`](../github-action/) runs that same CLI in your own
-  CI, instead of on demand in a chat session.
+  CI, warning on drift rather than blocking by default.
+- [`../../spvs-control-explorer/`](../../spvs-control-explorer/) tracks the
+  same assessment in a browser, and imports the same `report.json`.
 
 ## Maintenance
 
@@ -198,7 +232,8 @@ import csv
 with open('2.0/OWASP_SPVS_2.0_-en_Requirements.csv', newline='', encoding='utf-8') as f:
     rows = [r for r in csv.DictReader(f) if r.get('level 1', '').strip().upper() == 'X']
 fields = ['category_id', 'category_name', 'sub-category_id', 'sub-category_name', 'req_id', 'req_name', 'req_description', 'tags']
-with open('community-tools/spvs-level1-checker/skill/references/level1-controls.csv', 'w', newline='', encoding='utf-8') as f:
+out = 'community-tools/spvs-level1-checker/spvs-level1-self-assessment/references/level1-controls.csv'
+with open(out, 'w', newline='', encoding='utf-8') as f:
     w = csv.DictWriter(f, fieldnames=fields)
     w.writeheader()
     for r in rows:
@@ -207,8 +242,28 @@ print(f'Wrote {len(rows)} rows')
 "
 ```
 
-The CLI's `cli/spvs_check/data/level1_controls.csv` is generated the same
-way and should be regenerated alongside this file so the two stay in sync.
+`references/control-to-tool-map.csv` is generated from the CLI's check
+registry and should be regenerated whenever a check is added or removed:
+
+```bash
+cd community-tools/spvs-level1-checker/cli
+PYTHONPATH=. python3 -m spvs_check list-controls --format json | python3 -c "
+import csv, json, sys
+data = json.load(sys.stdin)
+out = '../spvs-level1-self-assessment/references/control-to-tool-map.csv'
+with open(out, 'w', newline='', encoding='utf-8') as f:
+    w = csv.writer(f)
+    w.writerow(['req_id', 'req_name', 'stage', 'checked_by'])
+    for c in data['controls']:
+        w.writerow([c['req_id'], c['req_name'], c['stage'],
+                    'spvs-check CLI' if c['automated'] else 'interview'])
+print(f\"Wrote {len(data['controls'])} rows\")
+"
+```
+
+The CLI's own `cli/spvs_check/data/level1_controls.csv` is generated the
+same way as the first file and should be regenerated alongside it so the
+two stay in sync.
 
 ## License
 

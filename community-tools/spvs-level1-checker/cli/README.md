@@ -3,9 +3,9 @@
 A command-line tool that checks a GitHub repo/org against the subset of
 OWASP SPVS 2.0 **Level 1** controls that are directly verifiable via the
 GitHub REST API. Run `list-controls` to see which of the 85 Level 1 controls
-that is (currently 14) — the rest require policy/process evidence a script
+that is (currently 26) — the rest require policy/process evidence a script
 can't see, and are listed in every report's `not_automatable` section for a
-human (or the companion [Claude Code skill](../skill/)) to follow up on.
+human (or the companion [Claude Code skill](../spvs-level1-self-assessment/)) to follow up on.
 
 This tool checks **your own repo/org** — not this OWASP SPVS repository,
 which is documentation only and has no pipeline to check.
@@ -54,7 +54,7 @@ python -m spvs_check list-controls
 
 Output lands in `--output-dir` (default `./spvs-report/`) as `report.json`
 and/or `report.md`, using the schema documented in
-[`spvs_check/report.py`](spvs_check/report.py). The skill in `../skill/`
+[`spvs_check/report.py`](spvs_check/report.py). The skill in `../spvs-level1-self-assessment/`
 reads this same JSON.
 
 ### Sample output
