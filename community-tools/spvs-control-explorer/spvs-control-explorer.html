@@ -3,6 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  This tool is deliberately offline: it loads two local scripts, one local
+  stylesheet, and talks to nothing. The policy below says exactly that, so
+  a future edit that adds a CDN font, an analytics snippet, or an inline
+  handler fails visibly instead of quietly sending audit data somewhere.
+
+  There is no 'unsafe-inline' in style-src. Dynamic styling (progress bar
+  widths, status colors) is applied through the CSSOM -- node.style.width =
+  ... -- which CSP does not restrict, rather than through style attributes,
+  which it does.
+-->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
 <title>SPVS Control Explorer</title>
 <link rel="stylesheet" href="src/styles.css">
 </head>
@@ -58,14 +71,34 @@
   </div>
 
   <div class="toolbar-actions">
-    <button id="export-btn" class="btn" type="button"><svg class="icon"><use href="#icon-download"/></svg>Export</button>
+    <div class="menu-wrap">
+      <button id="export-btn" class="btn" type="button" aria-haspopup="true" aria-expanded="false">
+        <svg class="icon"><use href="#icon-download"/></svg>Export
+      </button>
+      <div id="export-menu" class="menu" role="menu" hidden>
+        <button class="menu-item" type="button" data-export="json" role="menuitem">JSON (re-importable backup)</button>
+        <button class="menu-item" type="button" data-export="csv" role="menuitem">CSV (spreadsheet)</button>
+        <button class="menu-item" type="button" data-export="md" role="menuitem">Markdown (report)</button>
+      </div>
+    </div>
     <label class="btn" for="import-file"><svg class="icon"><use href="#icon-upload"/></svg>Import</label>
     <input type="file" id="import-file" accept="application/json" hidden>
+    <button id="density-toggle" class="btn btn-icon" type="button"
+            aria-label="Toggle row density" title="Toggle row density">
+      <svg class="icon"><use href="#icon-list" id="density-icon-use"/></svg>
+    </button>
     <button id="theme-toggle" class="btn btn-icon" type="button" aria-label="Toggle light/dark mode">
       <svg class="icon"><use href="#icon-sun" id="theme-icon-use"/></svg>
     </button>
   </div>
 </div>
+
+<!--
+  Shown only when localStorage is unavailable or full. Without it a whole
+  audit session can be lost silently, which matters most under file://
+  where some browsers give the page an opaque origin and no storage at all.
+-->
+<div id="storage-warning" class="banner" role="alert" hidden></div>
 
 <div class="layout" id="controls-view">
   <aside class="sidebar" id="sidebar">
@@ -101,53 +134,76 @@
       </div>
     </details>
 
+    <div class="filter-group">
+      <h3>Quick views</h3>
+      <div class="filter-options">
+        <button class="btn btn-subtle btn-block" id="preset-level1" type="button">Level 1 only</button>
+        <button class="btn btn-subtle btn-block" id="preset-gaps" type="button">Unfinished only</button>
+      </div>
+    </div>
+
     <button id="clear-filters-btn" class="btn btn-subtle" type="button">Clear all filters</button>
   </aside>
 
   <main class="content">
     <div class="content-header">
-      <span id="results-count"></span>
+      <span id="results-count" aria-live="polite"></span>
+
+      <div class="bulk-bar">
+        <label for="bulk-status" class="bulk-label">Set all shown to</label>
+        <select id="bulk-status">
+          <option value="">Choose status...</option>
+          <option value="not_started">Not Started</option>
+          <option value="in_progress">In Progress</option>
+          <option value="implemented">Implemented</option>
+          <option value="not_applicable">Not Applicable</option>
+        </select>
+        <button id="bulk-apply" class="btn btn-subtle" type="button" disabled>Apply</button>
+      </div>
+
+      <button id="shortcuts-btn" class="btn btn-icon" type="button"
+              aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
     </div>
 
     <div class="table-wrap">
       <table id="controls-table">
         <colgroup>
-          <col style="width:6%"><col style="width:9%"><col style="width:11%"><col style="width:12%">
-          <col style="width:26%"><col style="width:6%"><col style="width:8%"><col style="width:9%"><col style="width:13%">
+          <col class="col-reqid"><col class="col-stage"><col class="col-subcat"><col class="col-req">
+          <col class="col-desc"><col class="col-level"><col class="col-tags"><col class="col-status"><col class="col-reviewed">
         </colgroup>
         <thead>
           <tr>
-            <th data-sort-key="reqId" class="sortable">
+            <th scope="col" data-sort-key="reqId" class="sortable" aria-sort="ascending">
               <span class="th-label">Req ID</span>
             </th>
-            <th data-filter-group="stage">
+            <th scope="col" data-filter-group="stage">
               <span class="th-label sortable" data-sort-key="stage">Stage</span>
-              <button class="th-filter-btn" data-filter-group="stage" type="button" aria-label="Filter by stage"><svg class="icon"><use href="#icon-filter"/></svg></button>
+              <button class="th-filter-btn" data-filter-group="stage" type="button" aria-expanded="false" aria-label="Filter by stage"><svg class="icon"><use href="#icon-filter"/></svg></button>
             </th>
-            <th data-filter-group="subCategory">
+            <th scope="col" data-filter-group="subCategory">
               <span class="th-label">Sub-Category</span>
-              <button class="th-filter-btn" data-filter-group="subCategory" type="button" aria-label="Filter by sub-category"><svg class="icon"><use href="#icon-filter"/></svg></button>
+              <button class="th-filter-btn" data-filter-group="subCategory" type="button" aria-expanded="false" aria-label="Filter by sub-category"><svg class="icon"><use href="#icon-filter"/></svg></button>
             </th>
-            <th data-sort-key="reqName" class="sortable">
+            <th scope="col" data-sort-key="reqName" class="sortable">
               <span class="th-label">Requirement</span>
             </th>
-            <th>
+            <th scope="col">
               <span class="th-label">Description</span>
             </th>
-            <th data-filter-group="level">
+            <th scope="col" data-filter-group="level">
               <span class="th-label sortable" data-sort-key="level">Level</span>
-              <button class="th-filter-btn" data-filter-group="level" type="button" aria-label="Filter by level"><svg class="icon"><use href="#icon-filter"/></svg></button>
+              <button class="th-filter-btn" data-filter-group="level" type="button" aria-expanded="false" aria-label="Filter by level"><svg class="icon"><use href="#icon-filter"/></svg></button>
             </th>
-            <th data-filter-group="tags">
+            <th scope="col" data-filter-group="tags">
               <span class="th-label">Tags</span>
-              <button class="th-filter-btn" data-filter-group="tags" type="button" aria-label="Filter by tags"><svg class="icon"><use href="#icon-filter"/></svg></button>
+              <button class="th-filter-btn" data-filter-group="tags" type="button" aria-expanded="false" aria-label="Filter by tags"><svg class="icon"><use href="#icon-filter"/></svg></button>
             </th>
-            <th data-filter-group="status">
+            <th scope="col" data-filter-group="status">
               <span class="th-label sortable" data-sort-key="status">Status</span>
-              <button class="th-filter-btn" data-filter-group="status" type="button" aria-label="Filter by status"><svg class="icon"><use href="#icon-filter"/></svg></button>
+              <button class="th-filter-btn" data-filter-group="status" type="button" aria-expanded="false" aria-label="Filter by status"><svg class="icon"><use href="#icon-filter"/></svg></button>
             </th>
-            <th data-sort-key="lastReviewed" class="sortable">
-              <span class="th-label">Last Reviewed</span>
+            <th scope="col" data-sort-key="lastReviewed" class="sortable">
+              <span class="th-label">Reviewed</span>
             </th>
           </tr>
         </thead>
@@ -235,6 +291,8 @@
 
       <label for="detail-evidence">Evidence / Link</label>
       <input type="text" id="detail-evidence" placeholder="Doc link, ticket, or other evidence reference">
+      <!-- Only ever populated for http/https URLs; see app.js safeHref(). -->
+      <a id="detail-evidence-link" class="evidence-link" rel="noopener noreferrer" target="_blank" hidden>Open link</a>
 
       <label for="detail-usertags">Your Tags</label>
       <input type="text" id="detail-usertags" placeholder="Comma-separated, e.g. needs-vendor-follow-up, q1-review">
@@ -246,6 +304,29 @@
     </form>
   </div>
 </aside>
+
+<div id="shortcuts-backdrop" class="drawer-backdrop"></div>
+<div id="shortcuts-dialog" class="shortcuts-dialog" role="dialog" aria-modal="true"
+     aria-labelledby="shortcuts-title" hidden>
+  <div class="drawer-header">
+    <h2 class="drawer-title" id="shortcuts-title">Keyboard shortcuts</h2>
+    <button id="shortcuts-close" class="icon-btn" type="button" aria-label="Close">
+      <svg class="icon"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+  <dl class="shortcuts-list">
+    <dt><kbd>/</kbd></dt><dd>Focus the search box</dd>
+    <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>Move down / up the control list</dd>
+    <dt><kbd>Enter</kbd></dt><dd>Open the focused control</dd>
+    <dt><kbd>1</kbd>-<kbd>4</kbd></dt><dd>Set the focused control's status</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close the panel, popover, or this dialog</dd>
+    <dt><kbd>?</kbd></dt><dd>Show this dialog</dd>
+  </dl>
+  <p class="shortcuts-note">
+    Status keys map in the order shown in the Status column:
+    1 Not Started, 2 In Progress, 3 Implemented, 4 Not Applicable.
+  </p>
+</div>
 
 <footer class="footer">
   Community-maintained, unofficial, not an OWASP-endorsed certification. Everything you enter here

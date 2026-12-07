@@ -8,6 +8,8 @@ A dark-mode, browser-based tool for searching, filtering, sorting, and
 personally auditing OWASP SPVS 2.0 controls — the full standard, not just
 Level 1. Everything stays in your browser; nothing is sent anywhere.
 
+![Controls](../assets/screenshots/control-explorer-controls-dark.png)
+
 ## Quick start
 
 Open `spvs-control-explorer.html` directly in a browser. That's it — no
@@ -27,6 +29,53 @@ install, no build, no server.
 > python3 -m http.server 8000
 > # then open http://localhost:8000/spvs-control-explorer.html
 > ```
+
+## How you'd actually use this
+
+**1. Narrow the scope first.** Hit **Level 1 only** under Quick views. 85
+controls is a real audit; 291 is a research project. The Stage filters cut
+it further — one stage is one conversation with one team.
+
+**2. Work the list with the keyboard.** `j`/`k` move down and up, `1`-`4`
+set the focused control's status, `Enter` opens the detail panel for the
+ones that need an owner or evidence. Press `?` for the full list. This is
+the difference between an afternoon and a week: most controls are a single
+keystroke, and only the interesting ones need the panel.
+
+**3. Use the status dropdown in the row** for one-off changes, and
+**Set all shown to** for a whole filtered group — filter to a sub-category
+you know doesn't apply, set it to Not Applicable in one action. It asks
+before overwriting, because there's no undo.
+
+**4. Record evidence as you go.** The Evidence/Link field turns into a
+clickable link for `http(s)` URLs. Notes are where the reasoning lives —
+particularly for anything marked Not Applicable, which is the first thing
+anyone reviewing your audit will question.
+
+**5. Check the Dashboard tab** for where you stand and which areas are
+lagging. **Weakest Coverage Areas** is the one that tends to change plans.
+
+**6. Export before you close the tab.** See the storage note above — this
+matters more than it sounds.
+
+### Starting from a CLI run
+
+If your pipeline is on GitHub, run the
+[`spvs-level1-checker`](../spvs-level1-checker/) CLI first and import its
+`report.json` here. Its verdicts become statuses and its evidence strings
+become notes, so you arrive with 26 Level 1 controls already answered and
+sourced. The import recognizes a CLI report by its shape, so it's the same
+**Import** button:
+
+| CLI verdict | becomes |
+|---|---|
+| `pass` | Implemented |
+| `fail` | Not Started |
+| `needs_review` | In Progress |
+| `skipped` | Not Applicable |
+
+Re-importing after a later CLI run refreshes those controls and leaves
+everything you filled in by hand alone.
 
 ## Features
 
@@ -70,9 +119,44 @@ install, no build, no server.
 - **Two kinds of tags** — the SPVS CSV's own tags (a fixed vocabulary, for
   browsing) and your own free-form tags you add while auditing (for
   tracking your own process, e.g. `needs-vendor-follow-up`), both filterable.
-- **Export / Import JSON** — back up your audit, move it to another
-  machine, or hand it off to a teammate.
+- **Inline status + bulk edit** — set a control's status straight from its
+  row, or apply one status to every row currently shown (with a
+  confirmation, since there's no undo).
+- **Keyboard-first** — `/` search, `j`/`k` navigate, `1`-`4` set status,
+  `Enter` open, `Esc` close, `?` for the list. Rows are focusable and the
+  detail panel traps and restores focus, so the whole tool is usable
+  without a mouse.
+- **Density toggle** — compact roughly triples the rows on screen by
+  clamping the long text columns to two lines.
+- **Deep links** — the URL carries the current filters, search and sort,
+  and `#V3.7.1` opens that control directly. Both are shareable.
+- **Export JSON, CSV, or Markdown** — JSON is the re-importable backup;
+  CSV and Markdown export whatever is currently filtered, for a
+  spreadsheet or a written report.
+- **Import** — this tool's own export, or a `spvs-check` CLI
+  `report.json` (see above).
 - **Dark mode by default**, with a light-mode toggle (persisted).
+
+## Security notes
+
+This tool renders free-form text you typed and files you chose to open, so
+a few invariants are deliberate rather than incidental:
+
+- **Nothing leaves your browser.** The page ships a Content-Security-Policy
+  of `default-src 'none'` with only same-origin scripts and styles
+  permitted — no network destination of any kind is allowed, so a future
+  edit that adds an analytics snippet or a CDN font fails visibly instead
+  of quietly shipping audit data somewhere.
+- **All text reaches the DOM via `textContent`**, never `innerHTML` with
+  interpolated strings. Notes and tags cannot become markup.
+- **Imported files are validated, including this tool's own exports.** An
+  unrecognized status, a tag list that isn't a list, or an unparseable
+  date is discarded rather than stored. (Before this was enforced, a
+  malformed import made the whole Dashboard read `NaN`.)
+- **Evidence links are restricted to `http`/`https`.** A stored
+  `javascript:` URL is never turned into a clickable link.
+- **CSV export neutralizes leading `=`, `+`, `-` and `@`**, so a note
+  can't execute as a formula when the export is opened in Excel or Sheets.
 
 ## Export format
 
@@ -88,8 +172,10 @@ install, no build, no server.
   }
 }
 ```
-Import accepts exactly this shape and merges it into your current audit
-data (importing doesn't erase controls not mentioned in the file).
+Import accepts this shape, or a `spvs-check` CLI `report.json`, and merges
+it into your current audit data — controls not mentioned in the file are
+left alone. Every field is validated on the way in; anything unrecognized
+falls back to a safe default rather than being stored.
 
 ## Files
 

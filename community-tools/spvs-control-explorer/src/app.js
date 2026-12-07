@@ -1,21 +1,35 @@
 // spvs-control-explorer's client-side logic. Everything here is plain DOM
 // manipulation (no framework, no build step) over the static dataset in
 // data.js plus per-control audit state persisted to localStorage. Rough
-// map of this file, top to bottom: persistence -> sort/filter helpers ->
-// table + filter-sidebar/popover rendering -> dashboard metrics ->
-// the detail drawer -> event wiring -> init().
+// map of this file, top to bottom: validation -> persistence -> sort/filter
+// helpers -> deep links -> table + filter rendering -> dashboard metrics ->
+// the detail drawer -> bulk edit -> export/import -> keyboard -> init().
 //
-// Security note: all user-controlled text (notes, owner, tags, etc.) is
-// written to the DOM via textContent (see the `el()` helper) or input
-// `.value`, never via innerHTML with interpolated strings -- that's what
-// keeps this safe from DOM-based XSS despite rendering free-form audit
-// text the user themselves typed in. Keep it that way if you touch this file.
+// Three invariants worth keeping if you edit this file:
+//
+// 1. All user-controlled text (notes, owner, tags, evidence) reaches the
+//    DOM through .textContent (see the `el()` helper) or an input's
+//    .value, never through innerHTML with interpolated strings. That is
+//    what makes free-form audit text safe to render.
+//
+// 2. Dynamic styling goes through the CSSOM (node.style.width = ...), not
+//    through style attributes. The page ships a Content-Security-Policy
+//    with no 'unsafe-inline' in style-src, which blocks style attributes
+//    but permits CSSOM writes.
+//
+// 3. Anything read back from a file -- including this tool's own export --
+//    is untrusted until validated. See normalizeAuditRecord().
 (function () {
   "use strict";
 
   var STORAGE_KEY = "spvs_audit_v1";
   var THEME_KEY = "spvs_theme";
+  var DENSITY_KEY = "spvs_density";
   var SCHEMA_VERSION = "1.0";
+  // Generous for a 291-control audit (a full export is ~100 KB) and small
+  // enough that a mistaken file selection fails fast instead of hanging the
+  // tab parsing hundreds of megabytes.
+  var MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
   var STAGE_ORDER = ["Plan", "Develop", "Integrate (CI*)", "Release (CD*)", "Operate"];
   var STATUS_LIST = [
@@ -26,10 +40,23 @@
   ];
   var STATUS_LABELS = {};
   var STATUS_ORDER_INDEX = {};
+  var VALID_STATUSES = {};
   STATUS_LIST.forEach(function (s, i) {
     STATUS_LABELS[s.key] = s.label;
     STATUS_ORDER_INDEX[s.key] = i;
+    VALID_STATUSES[s.key] = true;
   });
+
+  // How the spvs-check CLI's verdict vocabulary maps onto this tool's
+  // progress vocabulary. The authoritative copy of this table lives in the
+  // CLI's report.py (STATUS_TO_AUDIT_STATE); keep the two in step.
+  var CLI_STATUS_MAP = {
+    pass: "implemented",
+    fail: "not_started",
+    needs_review: "in_progress",
+    skipped: "not_applicable",
+    error: "not_started"
+  };
 
   var GROUP_CONTAINER_IDS = {
     stage: "filter-stage", level: "filter-level", status: "filter-status",
@@ -43,21 +70,98 @@
     search: "",
     filters: { stage: new Set(), level: new Set(), status: new Set(), subCategory: new Set(), tags: new Set(), userTags: new Set() },
     sort: { key: "reqId", dir: "asc" },
-    openReqId: null
+    openReqId: null,
+    focusedReqId: null
   };
 
   var openPopoverGroup = null;
-  var audits = loadAudits();
+  var lastFocusedBeforeDrawer = null;
+  var visibleRows = [];
+  var searchDebounce = null;
+
+  // ---------- validation ----------
+  //
+  // Everything below treats imported data as hostile. An unvalidated status
+  // used to flow into counts[status]++ (producing NaN across the whole
+  // dashboard), into a status label lookup (rendering "undefined"), and
+  // into a className. None of those are exploitable on their own, but all
+  // three are silent corruption from a file the user merely opened.
+
+  function emptyAudit() {
+    return { status: "not_started", notes: "", owner: "", evidenceLink: "", userTags: [], lastReviewed: null };
+  }
+
+  /** Coerce an arbitrary value into a valid audit record. Never throws. */
+  function normalizeAuditRecord(raw) {
+    var audit = emptyAudit();
+    if (!raw || typeof raw !== "object") return audit;
+
+    if (typeof raw.status === "string" && VALID_STATUSES[raw.status]) {
+      audit.status = raw.status;
+    }
+    ["notes", "owner"].forEach(function (field) {
+      if (typeof raw[field] === "string") audit[field] = raw[field];
+    });
+    var link = raw.evidenceLink !== undefined ? raw.evidenceLink : raw.evidence_link;
+    if (typeof link === "string") audit.evidenceLink = link;
+
+    var tags = raw.userTags !== undefined ? raw.userTags : raw.user_tags;
+    if (Array.isArray(tags)) {
+      audit.userTags = tags.filter(function (t) { return typeof t === "string" && t.trim(); })
+        .map(function (t) { return t.trim(); });
+    }
+
+    var reviewed = raw.lastReviewed !== undefined ? raw.lastReviewed : raw.last_reviewed;
+    // Must round-trip through Date: a malformed string would otherwise sort
+    // unpredictably and render "Invalid Date" in the table.
+    if (typeof reviewed === "string" && !isNaN(new Date(reviewed).getTime())) {
+      audit.lastReviewed = reviewed;
+    }
+    return audit;
+  }
+
+  /**
+   * Return a safe href for a user-supplied evidence link, or null.
+   * Only http(s) survives -- a stored `javascript:` URL is the one way
+   * free-form audit text could still execute if it became a link.
+   */
+  function safeHref(value) {
+    if (typeof value !== "string" || !value.trim()) return null;
+    try {
+      var url = new URL(value.trim(), window.location.href);
+      return (url.protocol === "http:" || url.protocol === "https:") ? url.href : null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   // ---------- persistence (localStorage) ----------
+
+  function showStorageWarning(message) {
+    var banner = document.getElementById("storage-warning");
+    if (!banner) return;
+    banner.textContent = message;
+    banner.hidden = false;
+  }
 
   function loadAudits() {
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return {};
       var parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : {};
+      if (!parsed || typeof parsed !== "object") return {};
+      // Stored data gets the same validation as imported data: it may have
+      // been written by an older version, or hand-edited.
+      var clean = {};
+      Object.keys(parsed).forEach(function (reqId) {
+        clean[reqId] = normalizeAuditRecord(parsed[reqId]);
+      });
+      return clean;
     } catch (e) {
+      showStorageWarning(
+        "Saved audit data could not be read, so this session started empty. " +
+        "Your previous export file, if you have one, is the way back."
+      );
       return {};
     }
   }
@@ -66,18 +170,26 @@
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(audits));
     } catch (e) {
-      // localStorage unavailable (e.g. file:// restrictions in some browsers) -- data still
-      // lives in memory for this session; exporting is the reliable fallback.
+      // Silence here would be the worst outcome: the user keeps auditing,
+      // nothing is being saved, and they find out when they close the tab.
+      var full = e && (e.name === "QuotaExceededError" || e.code === 22);
+      showStorageWarning(
+        full
+          ? "Browser storage is full, so changes are no longer being saved. Export now to avoid losing this session."
+          : "This browser is not saving changes (storage is unavailable, which is common when opening a " +
+            "file directly from disk). Your work is kept in memory for this tab only -- export before closing it."
+      );
     }
   }
 
+  var audits = loadAudits();
+
   function getAudit(reqId) {
-    return audits[reqId] || { status: "not_started", notes: "", owner: "", evidenceLink: "", userTags: [], lastReviewed: null };
+    return audits[reqId] || emptyAudit();
   }
 
   function setAudit(reqId, patch) {
-    var current = getAudit(reqId);
-    audits[reqId] = Object.assign({}, current, patch);
+    audits[reqId] = Object.assign({}, getAudit(reqId), patch);
     saveAudits();
   }
 
@@ -92,6 +204,8 @@
     b.replace(/(\d+)|(\D+)/g, function (_, d, s) { bx.push([d ? parseInt(d, 10) : Infinity, s || ""]); });
     while (ax.length && bx.length) {
       var an = ax.shift(), bn = bx.shift();
+      // Infinity - Infinity is NaN, which is falsy, so a pair of non-digit
+      // runs correctly falls through to the string comparison.
       var nn = (an[0] - bn[0]) || an[1].localeCompare(bn[1]);
       if (nn) return nn;
     }
@@ -110,12 +224,20 @@
     return uniqueSorted(tags);
   }
 
+  // Derived from the dataset, not from audit state, so it's computed once
+  // rather than on every keystroke (it was the main cost of re-rendering
+  // the filter sidebar during search).
+  var STATIC_OPTIONS = {
+    subCategory: uniqueSorted(CONTROLS.map(function (c) { return c.subCategory; })),
+    tags: uniqueSorted(CONTROLS.reduce(function (acc, c) { return acc.concat(c.tags); }, []))
+  };
+
   function getGroupOptions(groupKey) {
     if (groupKey === "stage") return { options: STAGE_ORDER, labelFn: null };
     if (groupKey === "level") return { options: ["1", "2", "3"], labelFn: function (v) { return "Level " + v; } };
     if (groupKey === "status") return { options: STATUS_LIST.map(function (s) { return s.key; }), labelFn: function (k) { return STATUS_LABELS[k]; } };
-    if (groupKey === "subCategory") return { options: uniqueSorted(CONTROLS.map(function (c) { return c.subCategory; })), labelFn: null };
-    if (groupKey === "tags") return { options: uniqueSorted(CONTROLS.reduce(function (acc, c) { return acc.concat(c.tags); }, [])), labelFn: null };
+    if (groupKey === "subCategory") return { options: STATIC_OPTIONS.subCategory, labelFn: null };
+    if (groupKey === "tags") return { options: STATIC_OPTIONS.tags, labelFn: null };
     if (groupKey === "userTags") return { options: allUserTags(), labelFn: null };
     return { options: [], labelFn: null };
   }
@@ -135,7 +257,8 @@
     if (!state.search) return true;
     var haystack = [
       control.reqId, control.reqName, control.reqDescription,
-      control.tags.join(" "), (audit.userTags || []).join(" "), audit.notes || ""
+      control.tags.join(" "), (audit.userTags || []).join(" "),
+      audit.notes || "", audit.owner || ""
     ].join(" ").toLowerCase();
     return haystack.indexOf(state.search) !== -1;
   }
@@ -154,6 +277,9 @@
       if (key === "status") return dir * (STATUS_ORDER_INDEX[ra.audit.status] - STATUS_ORDER_INDEX[rb.audit.status]);
       if (key === "lastReviewed") {
         var av = ra.audit.lastReviewed, bv = rb.audit.lastReviewed;
+        // Unreviewed controls sort last in either direction: "never" is
+        // not a date, and burying them under a descending sort would hide
+        // exactly the rows someone sorting by review age is looking for.
         if (!av && !bv) return 0;
         if (!av) return 1;
         if (!bv) return -1;
@@ -164,24 +290,70 @@
     return rows;
   }
 
+  // ---------- deep links ----------
+  //
+  // The hash carries a control id (#V3.7.1) so a specific control can be
+  // linked; the query string carries the filter state so a filtered view
+  // can be. Both are read on load and written on change.
+
+  function readStateFromUrl() {
+    var params = new URLSearchParams(window.location.search);
+    Object.keys(state.filters).forEach(function (group) {
+      var raw = params.get(group);
+      if (!raw) return;
+      raw.split(",").forEach(function (value) {
+        if (value) state.filters[group].add(value);
+      });
+    });
+    var q = params.get("q");
+    if (q) state.search = q.toLowerCase();
+    var sort = params.get("sort");
+    if (sort) {
+      var parts = sort.split(":");
+      state.sort = { key: parts[0], dir: parts[1] === "desc" ? "desc" : "asc" };
+    }
+  }
+
+  function writeStateToUrl() {
+    var params = new URLSearchParams();
+    Object.keys(state.filters).forEach(function (group) {
+      if (state.filters[group].size) params.set(group, Array.from(state.filters[group]).join(","));
+    });
+    if (state.search) params.set("q", state.search);
+    if (state.sort.key !== "reqId" || state.sort.dir !== "asc") {
+      params.set("sort", state.sort.key + ":" + state.sort.dir);
+    }
+    var query = params.toString();
+    var hash = state.openReqId ? "#" + state.openReqId : "";
+    // replaceState, not pushState: filtering is not navigation, and
+    // stacking every keystroke into history would make Back useless.
+    window.history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + hash);
+  }
+
   // ---------- DOM rendering (table, filter sidebar/popover, hero stats) ----------
 
-  // Small createElement wrapper. The one rule that matters for security:
-  // `text` always goes through .textContent, never .innerHTML -- see the
-  // file-level note at the top of this file.
+  // Small createElement wrapper. Two rules that matter:
+  // - `text` always goes through .textContent, never .innerHTML.
+  // - `styles` is applied through the CSSOM, not as a style attribute,
+  //   because the page's CSP has no 'unsafe-inline' in style-src.
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
       if (k === "class") node.className = attrs[k];
       else if (k === "text") node.textContent = attrs[k];
+      else if (k === "styles") Object.keys(attrs[k]).forEach(function (prop) { node.style[prop] = attrs[k][prop]; });
       else node.setAttribute(k, attrs[k]);
     });
     (children || []).forEach(function (c) { node.appendChild(c); });
     return node;
   }
 
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
   function renderOptionsInto(container, idPrefix, options, groupKey, labelFn) {
-    container.innerHTML = "";
+    clear(container);
     if (!options.length) {
       container.appendChild(el("p", { class: "filter-empty-hint", text: "None yet." }));
       return;
@@ -213,6 +385,7 @@
       var group = btn.getAttribute("data-filter-group");
       var hasFilters = state.filters[group] && state.filters[group].size > 0;
       btn.classList.toggle("active", hasFilters || openPopoverGroup === group);
+      btn.setAttribute("aria-expanded", String(openPopoverGroup === group));
     });
   }
 
@@ -220,7 +393,7 @@
     openPopoverGroup = null;
     var pop = document.getElementById("col-filter-popover");
     pop.hidden = true;
-    pop.innerHTML = "";
+    clear(pop);
     renderFilterButtonStates();
   }
 
@@ -244,64 +417,95 @@
     renderOptionsInto(pop, "popover", g.options, openPopoverGroup, g.labelFn);
   }
 
+  /** The per-row status dropdown. This is what makes auditing 85 controls
+   *  a matter of 85 keystrokes rather than 85 drawer round-trips. */
+  function buildStatusSelect(reqId, status) {
+    var select = el("select", { class: "status-select " + status, "aria-label": "Status for " + reqId });
+    STATUS_LIST.forEach(function (s) {
+      var option = el("option", { value: s.key, text: s.label });
+      if (s.key === status) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", function (e) {
+      applyStatus(reqId, e.target.value);
+      render();
+    });
+    // Without this a click on the select also opens the drawer behind it.
+    select.addEventListener("click", function (e) { e.stopPropagation(); });
+    return select;
+  }
+
   function renderTable(rows) {
     var tbody = document.getElementById("controls-tbody");
-    tbody.innerHTML = "";
+    clear(tbody);
+    var fragment = document.createDocumentFragment();
+
     rows.forEach(function (row) {
       var c = row.control, a = row.audit;
       var tagChips = c.tags.map(function (t) { return el("span", { class: "tag-chip", text: t }); });
-      var statusBadge = el("span", { class: "status-badge " + a.status }, [
-        el("span", { class: "status-dot " + a.status }),
-        document.createTextNode(STATUS_LABELS[a.status])
-      ]);
       var levelChip = el("span", { class: "level-chip level-" + c.level, text: String(c.level) });
-      var tr = el("tr", {}, [
+      var tr = el("tr", { tabindex: "-1", "data-req-id": c.reqId }, [
         el("td", { class: "req-id-cell", text: c.reqId }),
         el("td", {}, [el("span", { class: "stage-badge", text: c.stage })]),
-        el("td", { class: "sub-category-text", text: c.subCategory }),
-        el("td", { class: "req-name", text: c.reqName }),
-        el("td", { class: "req-description-cell", text: c.reqDescription }),
+        // Long text lives in an inner div so compact mode can line-clamp
+        // it. Clamping needs display:-webkit-box, which on a <td> drops the
+        // cell out of table layout entirely and makes rows *taller*.
+        el("td", { class: "sub-category-text" }, [el("div", { class: "cell-clamp", text: c.subCategory })]),
+        el("td", { class: "req-name" }, [el("div", { class: "cell-clamp", text: c.reqName })]),
+        el("td", { class: "req-description-cell" }, [el("div", { class: "cell-clamp", text: c.reqDescription })]),
         el("td", {}, [levelChip]),
         el("td", {}, tagChips),
-        el("td", {}, [statusBadge]),
-        el("td", { text: a.lastReviewed ? new Date(a.lastReviewed).toLocaleDateString() : "never" })
+        el("td", {}, [buildStatusSelect(c.reqId, a.status)]),
+        el("td", { class: "reviewed-cell", text: a.lastReviewed ? new Date(a.lastReviewed).toLocaleDateString() : "never" })
       ]);
       if (c.reqId === state.openReqId) tr.classList.add("selected");
-      tr.addEventListener("click", function () {
-        document.querySelectorAll("#controls-tbody tr.selected").forEach(function (r) { r.classList.remove("selected"); });
-        tr.classList.add("selected");
-        openDetail(c.reqId);
+      if (c.reqId === state.focusedReqId) tr.classList.add("focused");
+      tr.addEventListener("click", function () { focusRow(c.reqId); openDetail(c.reqId); });
+      tr.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openDetail(c.reqId);
+        }
       });
-      tbody.appendChild(tr);
+      fragment.appendChild(tr);
     });
+
+    tbody.appendChild(fragment);
   }
 
   function renderSortIndicators() {
     document.querySelectorAll("#controls-table th").forEach(function (th) {
       th.classList.remove("sort-asc", "sort-desc");
+      if (th.hasAttribute("aria-sort")) th.setAttribute("aria-sort", "none");
     });
     var activeEl = document.querySelector('[data-sort-key="' + state.sort.key + '"]');
     if (activeEl) {
       var th = activeEl.closest("th");
-      if (th) th.classList.add(state.sort.dir === "asc" ? "sort-asc" : "sort-desc");
+      if (th) {
+        th.classList.add(state.sort.dir === "asc" ? "sort-asc" : "sort-desc");
+        th.setAttribute("aria-sort", state.sort.dir === "asc" ? "ascending" : "descending");
+      }
     }
   }
 
   function render() {
-    var rows = getFilteredSorted();
-    document.getElementById("results-count").textContent = "Showing " + rows.length + " of " + CONTROLS.length + " controls";
-    renderTable(rows);
+    visibleRows = getFilteredSorted();
+    document.getElementById("results-count").textContent =
+      "Showing " + visibleRows.length + " of " + CONTROLS.length + " controls";
+    renderTable(visibleRows);
     renderSortIndicators();
     renderFilterSidebar();
     renderFilterButtonStates();
     refreshOpenPopover();
+    updateBulkBar();
+    writeStateToUrl();
   }
 
   // ---------- dashboard metrics ----------
 
   function buildBarRow(label, pct, valueText, color) {
     var clamped = Math.max(0, Math.min(100, pct));
-    var fill = el("div", { class: "bar-fill", style: "width:" + clamped + "%;background:" + color });
+    var fill = el("div", { class: "bar-fill", styles: { width: clamped + "%", background: color } });
     var track = el("div", { class: "bar-track" }, [fill]);
     var top = el("div", { class: "bar-row-top" }, [
       el("span", { class: "bar-row-label", text: label }),
@@ -314,11 +518,19 @@
     return getAudit(control.reqId).status === "implemented";
   }
 
-  // Metric 1: Overall Progress -- status distribution across all 291 controls.
+  function metricBody(id) {
+    var body = document.querySelector("#" + id + " .metric-body");
+    clear(body);
+    return body;
+  }
+
+  // Metric 1: Overall Progress -- status distribution across all controls.
   function renderOverallMetric() {
-    var body = document.querySelector("#metric-overall .metric-body");
-    body.innerHTML = "";
+    var body = metricBody("metric-overall");
     var counts = { not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0 };
+    // getAudit() always returns a validated status, so every increment
+    // lands in a real bucket -- this used to produce NaN on imported data
+    // carrying an unrecognized status.
     CONTROLS.forEach(function (c) { counts[getAudit(c.reqId).status]++; });
     var total = CONTROLS.length;
     var pctImplemented = total ? Math.round((counts.implemented / total) * 100) : 0;
@@ -330,14 +542,17 @@
     STATUS_LIST.forEach(function (s) {
       var pct = total ? (counts[s.key] / total) * 100 : 0;
       if (pct <= 0) return;
-      stacked.appendChild(el("div", { class: "stacked-bar-segment", style: "width:" + pct + "%;background:var(--status-" + s.key + ")" }));
+      stacked.appendChild(el("div", {
+        class: "stacked-bar-segment",
+        styles: { width: pct + "%", background: "var(--status-" + s.key + ")" }
+      }));
     });
     body.appendChild(stacked);
 
     var legend = el("div", { class: "legend" });
     STATUS_LIST.forEach(function (s) {
       legend.appendChild(el("div", { class: "legend-item" }, [
-        el("span", { class: "legend-dot", style: "background:var(--status-" + s.key + ")" }),
+        el("span", { class: "legend-dot", styles: { background: "var(--status-" + s.key + ")" } }),
         document.createTextNode(s.label + ": " + counts[s.key])
       ]));
     });
@@ -346,8 +561,7 @@
 
   // Metric 2: Progress by Pipeline Stage -- % implemented within each SPVS stage.
   function renderStageMetric() {
-    var body = document.querySelector("#metric-stage .metric-body");
-    body.innerHTML = "";
+    var body = metricBody("metric-stage");
     STAGE_ORDER.forEach(function (stage) {
       var inStage = CONTROLS.filter(function (c) { return c.stage === stage; });
       var implemented = inStage.filter(isImplemented).length;
@@ -358,8 +572,7 @@
 
   // Metric 3: Progress by Maturity Level -- % implemented within each level.
   function renderLevelMetric() {
-    var body = document.querySelector("#metric-level .metric-body");
-    body.innerHTML = "";
+    var body = metricBody("metric-level");
     [1, 2, 3].forEach(function (level) {
       var inLevel = CONTROLS.filter(function (c) { return c.level === level; });
       var implemented = inLevel.filter(isImplemented).length;
@@ -370,10 +583,8 @@
 
   // Metric 4: Weakest Coverage Areas -- lowest %-implemented CSV tags (3+ controls, to avoid noise).
   function renderTagsMetric() {
-    var body = document.querySelector("#metric-tags .metric-body");
-    body.innerHTML = "";
-    var allTags = uniqueSorted(CONTROLS.reduce(function (acc, c) { return acc.concat(c.tags); }, []));
-    var stats = allTags.map(function (tag) {
+    var body = metricBody("metric-tags");
+    var stats = STATIC_OPTIONS.tags.map(function (tag) {
       var inTag = CONTROLS.filter(function (c) { return c.tags.indexOf(tag) !== -1; });
       var implemented = inTag.filter(isImplemented).length;
       return { tag: tag, total: inTag.length, implemented: implemented, pct: inTag.length ? (implemented / inTag.length) * 100 : 0 };
@@ -391,8 +602,7 @@
 
   // Metric 5: Documentation Coverage -- controls with an owner, evidence link, or notes, regardless of status.
   function renderDocsMetric() {
-    var body = document.querySelector("#metric-docs .metric-body");
-    body.innerHTML = "";
+    var body = metricBody("metric-docs");
     var documented = CONTROLS.filter(function (c) {
       var a = getAudit(c.reqId);
       return (a.owner && a.owner.trim()) || (a.evidenceLink && a.evidenceLink.trim()) || (a.notes && a.notes.trim());
@@ -407,8 +617,7 @@
 
   // Metric 6: Review Freshness -- how recently each control's status was last confirmed.
   function renderFreshnessMetric() {
-    var body = document.querySelector("#metric-freshness .metric-body");
-    body.innerHTML = "";
+    var body = metricBody("metric-freshness");
     var now = Date.now();
     var buckets = { never: 0, recent: 0, aging: 0, stale: 0 };
     CONTROLS.forEach(function (c) {
@@ -452,11 +661,46 @@
     });
   }
 
+  // ---------- status changes ----------
+
+  function applyStatus(reqId, status) {
+    if (!VALID_STATUSES[status]) return;
+    setAudit(reqId, { status: status, lastReviewed: new Date().toISOString() });
+  }
+
+  function updateBulkBar() {
+    var apply = document.getElementById("bulk-apply");
+    var select = document.getElementById("bulk-status");
+    apply.disabled = !select.value || !visibleRows.length;
+    apply.textContent = visibleRows.length && select.value
+      ? "Apply to " + visibleRows.length
+      : "Apply";
+  }
+
+  function wireBulkEdit() {
+    var select = document.getElementById("bulk-status");
+    var apply = document.getElementById("bulk-apply");
+    select.addEventListener("change", updateBulkBar);
+    apply.addEventListener("click", function () {
+      var status = select.value;
+      if (!VALID_STATUSES[status] || !visibleRows.length) return;
+      // Bulk edits are the one action here that can destroy a lot of work
+      // in one click, and there is no undo, so it asks first.
+      var message = "Set " + visibleRows.length + " shown control(s) to \"" + STATUS_LABELS[status] +
+        "\"?\n\nThis overwrites their current status and cannot be undone.";
+      if (!window.confirm(message)) return;
+      visibleRows.forEach(function (row) { applyStatus(row.control.reqId, status); });
+      select.value = "";
+      render();
+    });
+  }
+
   // ---------- detail drawer (slide-over audit panel) ----------
 
   function openDetail(reqId) {
     var control = CONTROLS.find(function (c) { return c.reqId === reqId; });
     if (!control) return;
+    lastFocusedBeforeDrawer = document.activeElement;
     state.openReqId = reqId;
     var audit = getAudit(reqId);
 
@@ -467,7 +711,7 @@
     document.getElementById("detail-subcategory").textContent = control.subCategory;
     document.getElementById("detail-level").textContent = "Level " + control.level;
     var tagsContainer = document.getElementById("detail-csv-tags");
-    tagsContainer.innerHTML = "";
+    clear(tagsContainer);
     control.tags.forEach(function (t) { tagsContainer.appendChild(el("span", { class: "pill", text: t })); });
 
     document.getElementById("detail-status").value = audit.status;
@@ -475,19 +719,62 @@
     document.getElementById("detail-evidence").value = audit.evidenceLink || "";
     document.getElementById("detail-usertags").value = (audit.userTags || []).join(", ");
     document.getElementById("detail-notes").value = audit.notes || "";
-    document.getElementById("detail-last-reviewed").textContent = audit.lastReviewed ? new Date(audit.lastReviewed).toLocaleString() : "never";
+    document.getElementById("detail-last-reviewed").textContent =
+      audit.lastReviewed ? new Date(audit.lastReviewed).toLocaleString() : "never";
+    updateEvidenceLink(audit.evidenceLink || "");
 
-    document.getElementById("detail-drawer").classList.add("open");
-    document.getElementById("detail-drawer").setAttribute("aria-hidden", "false");
+    var drawer = document.getElementById("detail-drawer");
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
     document.getElementById("detail-backdrop").classList.add("open");
+    // Move focus into the panel: without this a keyboard user opens the
+    // drawer and their focus stays on the row behind it.
+    document.getElementById("detail-status").focus();
+    writeStateToUrl();
   }
 
   function closeDetail() {
-    document.getElementById("detail-drawer").classList.remove("open");
-    document.getElementById("detail-drawer").setAttribute("aria-hidden", "true");
+    var drawer = document.getElementById("detail-drawer");
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
     document.getElementById("detail-backdrop").classList.remove("open");
     state.openReqId = null;
     render();
+    if (lastFocusedBeforeDrawer && document.contains(lastFocusedBeforeDrawer)) {
+      lastFocusedBeforeDrawer.focus();
+    } else {
+      focusRow(state.focusedReqId);
+    }
+    lastFocusedBeforeDrawer = null;
+  }
+
+  /** Keep Tab inside the drawer while it is open. */
+  function trapFocus(container, event) {
+    if (event.key !== "Tab") return;
+    var focusable = container.querySelectorAll("button, input, select, textarea, a[href]");
+    if (!focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function updateEvidenceLink(value) {
+    var anchor = document.getElementById("detail-evidence-link");
+    var href = safeHref(value);
+    if (href) {
+      anchor.href = href;
+      anchor.hidden = false;
+    } else {
+      // Also clear the href: leaving a stale one behind would keep a
+      // previous control's link clickable on a non-URL value.
+      anchor.removeAttribute("href");
+      anchor.hidden = true;
+    }
   }
 
   function parseUserTags(value) {
@@ -497,7 +784,7 @@
   function wireDetailForm() {
     document.getElementById("detail-status").addEventListener("change", function (e) {
       if (!state.openReqId) return;
-      setAudit(state.openReqId, { status: e.target.value, lastReviewed: new Date().toISOString() });
+      applyStatus(state.openReqId, e.target.value);
       document.getElementById("detail-last-reviewed").textContent = new Date().toLocaleString();
       render();
     });
@@ -506,6 +793,7 @@
     });
     document.getElementById("detail-evidence").addEventListener("input", function (e) {
       if (state.openReqId) setAudit(state.openReqId, { evidenceLink: e.target.value });
+      updateEvidenceLink(e.target.value);
     });
     document.getElementById("detail-usertags").addEventListener("input", function (e) {
       if (state.openReqId) setAudit(state.openReqId, { userTags: parseUserTags(e.target.value) });
@@ -516,14 +804,23 @@
     });
     document.getElementById("detail-close-btn").addEventListener("click", closeDetail);
     document.getElementById("detail-backdrop").addEventListener("click", closeDetail);
+    document.getElementById("detail-drawer").addEventListener("keydown", function (e) {
+      trapFocus(this, e);
+    });
   }
 
   // ---------- event wiring ----------
 
   function wireSearch() {
     document.getElementById("search-input").addEventListener("input", function (e) {
-      state.search = e.target.value.trim().toLowerCase();
-      render();
+      var value = e.target.value.trim().toLowerCase();
+      // Debounced: a full re-render rebuilds 291 rows and the whole filter
+      // sidebar, which is more than a keystroke should cost.
+      window.clearTimeout(searchDebounce);
+      searchDebounce = window.setTimeout(function () {
+        state.search = value;
+        render();
+      }, 120);
     });
   }
 
@@ -554,65 +851,101 @@
         closePopover();
       }
     });
-    document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      if (openPopoverGroup) { closePopover(); return; }
-      if (state.openReqId) closeDetail();
-    });
+  }
+
+  function clearAllFilters() {
+    Object.keys(state.filters).forEach(function (k) { state.filters[k].clear(); });
+    state.search = "";
+    document.getElementById("search-input").value = "";
   }
 
   function wireClearFilters() {
     document.getElementById("clear-filters-btn").addEventListener("click", function () {
-      Object.keys(state.filters).forEach(function (k) { state.filters[k].clear(); });
-      state.search = "";
-      document.getElementById("search-input").value = "";
+      clearAllFilters();
+      render();
+    });
+    // Quick views: the two scopes almost every audit starts from.
+    document.getElementById("preset-level1").addEventListener("click", function () {
+      clearAllFilters();
+      state.filters.level.add("1");
+      render();
+    });
+    document.getElementById("preset-gaps").addEventListener("click", function () {
+      clearAllFilters();
+      state.filters.status.add("not_started");
+      state.filters.status.add("in_progress");
       render();
     });
   }
 
   function updateThemeIcon(theme) {
-    var use = document.getElementById("theme-icon-use");
-    use.setAttribute("href", theme === "dark" ? "#icon-sun" : "#icon-moon");
+    document.getElementById("theme-icon-use").setAttribute("href", theme === "dark" ? "#icon-sun" : "#icon-moon");
+  }
+
+  function readStored(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function writeStored(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (e) { /* preference, not data -- losing it is harmless */ }
   }
 
   function wireTheme() {
     var toggle = document.getElementById("theme-toggle");
-    var saved = null;
-    try { saved = window.localStorage.getItem(THEME_KEY); } catch (e) {}
+    var saved = readStored(THEME_KEY);
     if (saved === "light" || saved === "dark") {
       document.documentElement.setAttribute("data-theme", saved);
     }
     updateThemeIcon(document.documentElement.getAttribute("data-theme"));
     toggle.addEventListener("click", function () {
-      var current = document.documentElement.getAttribute("data-theme");
-      var next = current === "dark" ? "light" : "dark";
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       updateThemeIcon(next);
-      try { window.localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      writeStored(THEME_KEY, next);
+    });
+  }
+
+  function applyDensity(density) {
+    document.documentElement.setAttribute("data-density", density);
+    document.getElementById("density-icon-use")
+      .setAttribute("href", density === "compact" ? "#icon-grid" : "#icon-list");
+  }
+
+  function wireDensity() {
+    // Comfortable rows show ~6 controls on a laptop screen; compact roughly
+    // triples that, which is the difference between scanning a stage and
+    // scrolling through it.
+    var saved = readStored(DENSITY_KEY);
+    applyDensity(saved === "compact" ? "compact" : "comfortable");
+    document.getElementById("density-toggle").addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-density") === "compact" ? "comfortable" : "compact";
+      applyDensity(next);
+      writeStored(DENSITY_KEY, next);
     });
   }
 
   function renderHeroStats() {
     var container = document.getElementById("hero-stats");
-    container.innerHTML = "";
+    clear(container);
     var levelCounts = { 1: 0, 2: 0, 3: 0 };
     CONTROLS.forEach(function (c) { levelCounts[c.level]++; });
     var stages = uniqueSorted(CONTROLS.map(function (c) { return c.stage; })).length;
 
-    var items = [
+    [
       { value: CONTROLS.length, label: "Total Controls" },
       { value: levelCounts[1], label: "Level 1", accent: true },
       { value: levelCounts[2], label: "Level 2" },
       { value: levelCounts[3], label: "Level 3" },
       { value: stages, label: "Pipeline Stages" }
-    ];
-    items.forEach(function (item) {
+    ].forEach(function (item) {
       container.appendChild(el("div", { class: "hero-stat" + (item.accent ? " accent" : "") }, [
         el("strong", { text: String(item.value) }),
         el("span", { text: item.label })
       ]));
     });
   }
+
+  // ---------- export / import ----------
 
   function buildExportPayload() {
     var summary = { total: CONTROLS.length, not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0 };
@@ -634,60 +967,318 @@
     };
   }
 
-  function wireExportImport() {
-    document.getElementById("export-btn").addEventListener("click", function () {
-      var payload = buildExportPayload();
-      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = "spvs-audit-export.json";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+  /** RFC 4180 quoting. Note the leading-formula guard -- see below. */
+  function csvCell(value) {
+    var text = value === null || value === undefined ? "" : String(value);
+    // A cell starting with = + - @ is executed as a formula by Excel and
+    // Sheets on open. Audit notes are free text the user typed, so this
+    // export would otherwise be a spreadsheet-injection vector against
+    // whoever opens the file. Prefixing a single quote neutralizes it.
+    if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function buildCsv() {
+    var headers = ["req_id", "stage", "sub_category", "req_name", "description", "level",
+                   "tags", "status", "owner", "evidence_link", "user_tags", "notes", "last_reviewed"];
+    var lines = [headers.map(csvCell).join(",")];
+    getFilteredSorted().forEach(function (row) {
+      var c = row.control, a = row.audit;
+      lines.push([
+        c.reqId, c.stage, c.subCategory, c.reqName, c.reqDescription, c.level,
+        c.tags.join("; "), STATUS_LABELS[a.status], a.owner, a.evidenceLink,
+        (a.userTags || []).join("; "), a.notes, a.lastReviewed
+      ].map(csvCell).join(","));
+    });
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  function buildMarkdown() {
+    var rows = getFilteredSorted();
+    var counts = { not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0 };
+    CONTROLS.forEach(function (c) { counts[getAudit(c.reqId).status]++; });
+
+    var lines = [
+      "# OWASP SPVS 2.0 Self-Assessment",
+      "",
+      "- Generated: " + new Date().toISOString(),
+      "- Tool: spvs-control-explorer",
+      "- Showing: " + rows.length + " of " + CONTROLS.length + " controls",
+      "",
+      "## Summary",
+      "",
+      "| Status | Count |",
+      "|---|---|"
+    ];
+    STATUS_LIST.forEach(function (s) { lines.push("| " + s.label + " | " + counts[s.key] + " |"); });
+    lines.push("", "## Controls", "", "| Req ID | Stage | Level | Requirement | Status | Owner | Evidence | Notes |",
+               "|---|---|---|---|---|---|---|---|");
+
+    rows.forEach(function (row) {
+      var c = row.control, a = row.audit;
+      // Escape pipes so one note cannot break the table structure.
+      var cell = function (v) { return String(v === null || v === undefined ? "" : v).replace(/\|/g, "\\|").replace(/\n/g, " "); };
+      lines.push("| " + [
+        c.reqId, c.stage, c.level, cell(c.reqName), STATUS_LABELS[a.status],
+        cell(a.owner), cell(a.evidenceLink), cell(a.notes)
+      ].join(" | ") + " |");
+    });
+    return lines.join("\n") + "\n";
+  }
+
+  function downloadFile(filename, text, mime) {
+    var blob = new Blob([text], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = el("a", { href: url, download: filename });
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function wireExportMenu() {
+    var btn = document.getElementById("export-btn");
+    var menu = document.getElementById("export-menu");
+
+    function closeMenu() {
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+    }
+
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      menu.hidden = !menu.hidden;
+      btn.setAttribute("aria-expanded", String(!menu.hidden));
+    });
+    document.addEventListener("click", function (e) {
+      if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) closeMenu();
     });
 
+    menu.querySelectorAll("[data-export]").forEach(function (item) {
+      item.addEventListener("click", function () {
+        var kind = item.getAttribute("data-export");
+        if (kind === "json") {
+          downloadFile("spvs-audit-export.json", JSON.stringify(buildExportPayload(), null, 2), "application/json");
+        } else if (kind === "csv") {
+          downloadFile("spvs-audit-export.csv", buildCsv(), "text/csv");
+        } else {
+          downloadFile("spvs-audit-report.md", buildMarkdown(), "text/markdown");
+        }
+        closeMenu();
+      });
+    });
+  }
+
+  /**
+   * Merge an imported file into the current audit state.
+   * Accepts this tool's own export and a spvs-check CLI report.json,
+   * telling them apart by shape rather than trusting a declared source.
+   * Returns a short description of what was merged, or throws.
+   */
+  function mergeImported(parsed) {
+    if (!parsed || typeof parsed !== "object") throw new Error("not a JSON object");
+
+    if (parsed.audits && typeof parsed.audits === "object") {
+      var count = 0;
+      Object.keys(parsed.audits).forEach(function (reqId) {
+        audits[reqId] = normalizeAuditRecord(parsed.audits[reqId]);
+        count++;
+      });
+      return count + " control(s) from an explorer export";
+    }
+
+    if (Array.isArray(parsed.results)) {
+      // A spvs-check CLI report. Its verdicts become audit statuses, and
+      // its evidence strings become notes -- the whole point of the
+      // integration is not retyping what the CLI already proved.
+      var imported = 0;
+      parsed.results.forEach(function (result) {
+        if (!result || typeof result.req_id !== "string") return;
+        var mapped = CLI_STATUS_MAP[result.status];
+        if (!mapped) return;
+        var existing = getAudit(result.req_id);
+        var evidence = typeof result.evidence === "string" ? result.evidence : "";
+        audits[result.req_id] = Object.assign({}, existing, {
+          status: mapped,
+          notes: evidence ? "[spvs-check] " + evidence : existing.notes,
+          lastReviewed: typeof result.checked_at === "string" ? result.checked_at : new Date().toISOString()
+        });
+        imported++;
+      });
+      if (!imported) throw new Error("a CLI report with no usable results");
+      return imported + " automated result(s) from a spvs-check report";
+    }
+
+    throw new Error("unrecognized format (expected an explorer export or a spvs-check report.json)");
+  }
+
+  function hasExistingWork() {
+    return Object.keys(audits).some(function (reqId) {
+      var a = audits[reqId];
+      return a.status !== "not_started" || a.notes || a.owner || a.evidenceLink || (a.userTags || []).length;
+    });
+  }
+
+  function wireImport() {
     document.getElementById("import-file").addEventListener("change", function (e) {
       var file = e.target.files[0];
+      e.target.value = "";  // reset first, so re-picking the same file fires again
       if (!file) return;
+
+      if (file.size > MAX_IMPORT_BYTES) {
+        window.alert("That file is " + Math.round(file.size / 1048576) + " MB, which is far larger than any " +
+                     "SPVS audit export. Nothing was imported.");
+        return;
+      }
+      // An import overwrites per-control state and there is no undo, so it
+      // asks before replacing work that is already there.
+      if (hasExistingWork() &&
+          !window.confirm("Importing merges over your current audit data for any control the file covers.\n\n" +
+                          "This cannot be undone. Export a backup first if you need one.\n\nContinue?")) {
+        return;
+      }
+
       var reader = new FileReader();
+      reader.onerror = function () { window.alert("That file could not be read."); };
       reader.onload = function () {
+        var parsed;
         try {
-          var parsed = JSON.parse(reader.result);
-          if (parsed.schema_version !== SCHEMA_VERSION) {
-            console.warn("Importing a different schema_version (" + parsed.schema_version + "); attempting merge anyway.");
-          }
-          var imported = parsed.audits || {};
-          Object.keys(imported).forEach(function (reqId) {
-            var rec = imported[reqId];
-            audits[reqId] = {
-              status: rec.status || "not_started", notes: rec.notes || "", owner: rec.owner || "",
-              evidenceLink: rec.evidence_link || "", userTags: rec.user_tags || [], lastReviewed: rec.last_reviewed || null
-            };
-          });
+          parsed = JSON.parse(reader.result);
+        } catch (err) {
+          window.alert("That file is not valid JSON, so nothing was imported.");
+          return;
+        }
+        if (parsed && parsed.schema_version && parsed.schema_version !== SCHEMA_VERSION) {
+          console.warn("Importing schema_version " + parsed.schema_version + "; attempting merge anyway.");
+        }
+        try {
+          var summary = mergeImported(parsed);
           saveAudits();
           render();
+          window.alert("Imported " + summary + ".");
         } catch (err) {
           window.alert("Could not import this file: " + err.message);
         }
       };
       reader.readAsText(file);
-      e.target.value = "";
     });
   }
 
+  // ---------- keyboard ----------
+
+  function focusRow(reqId) {
+    state.focusedReqId = reqId;
+    document.querySelectorAll("#controls-tbody tr.focused").forEach(function (r) { r.classList.remove("focused"); });
+    if (!reqId) return;
+    var tr = document.querySelector('#controls-tbody tr[data-req-id="' + CSS.escape(reqId) + '"]');
+    if (!tr) return;
+    tr.classList.add("focused");
+    tr.focus();
+    tr.scrollIntoView({ block: "nearest" });
+  }
+
+  function moveFocus(delta) {
+    if (!visibleRows.length) return;
+    var index = visibleRows.findIndex(function (row) { return row.control.reqId === state.focusedReqId; });
+    var next = index === -1 ? 0 : Math.max(0, Math.min(visibleRows.length - 1, index + delta));
+    focusRow(visibleRows[next].control.reqId);
+  }
+
+  function toggleShortcuts(show) {
+    document.getElementById("shortcuts-dialog").hidden = !show;
+    document.getElementById("shortcuts-backdrop").classList.toggle("open", show);
+    if (show) document.getElementById("shortcuts-close").focus();
+  }
+
+  function isTypingTarget(target) {
+    return target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+  }
+
+  function wireKeyboard() {
+    document.getElementById("shortcuts-btn").addEventListener("click", function () { toggleShortcuts(true); });
+    document.getElementById("shortcuts-close").addEventListener("click", function () { toggleShortcuts(false); });
+    document.getElementById("shortcuts-backdrop").addEventListener("click", function () { toggleShortcuts(false); });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        if (!document.getElementById("shortcuts-dialog").hidden) { toggleShortcuts(false); return; }
+        if (openPopoverGroup) { closePopover(); return; }
+        if (state.openReqId) closeDetail();
+        return;
+      }
+
+      // Shortcuts must never fire while someone is typing a note.
+      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === "/") {
+        e.preventDefault();
+        document.getElementById("search-input").focus();
+        return;
+      }
+      if (e.key === "?") {
+        e.preventDefault();
+        toggleShortcuts(true);
+        return;
+      }
+      if (state.view !== "controls" || state.openReqId) return;
+
+      if (e.key === "j") { e.preventDefault(); moveFocus(1); return; }
+      if (e.key === "k") { e.preventDefault(); moveFocus(-1); return; }
+      if (e.key === "Enter" && state.focusedReqId) { e.preventDefault(); openDetail(state.focusedReqId); return; }
+
+      var statusIndex = ["1", "2", "3", "4"].indexOf(e.key);
+      if (statusIndex !== -1 && state.focusedReqId) {
+        e.preventDefault();
+        var keep = state.focusedReqId;
+        applyStatus(keep, STATUS_LIST[statusIndex].key);
+        render();
+        focusRow(keep);
+      }
+    });
+  }
+
+  // ---------- init ----------
+
+  function openControl(reqId) {
+    if (!reqId) return;
+    if (CONTROLS.some(function (c) { return c.reqId === reqId; })) {
+      focusRow(reqId);
+      openDetail(reqId);
+    }
+  }
+
   function init() {
+    // Read the hash before anything renders: render() calls
+    // writeStateToUrl(), which rewrites the URL from `state` and would
+    // erase the incoming #V3.7.1 before it could be acted on.
+    var initialReqId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    readStateFromUrl();
     wireTheme();
+    wireDensity();
     wireSearch();
     wireSort();
     wireColumnFilters();
     wireClearFilters();
-    wireExportImport();
+    wireExportMenu();
+    wireImport();
+    wireBulkEdit();
     wireDetailForm();
     wireTabs();
+    wireKeyboard();
     renderHeroStats();
+
+    // Following a #V3.7.1 link while already on the page is a fragment
+    // navigation, not a reload, so init() never runs again. Without this
+    // such a link silently does nothing. writeStateToUrl() uses
+    // replaceState, which does not fire hashchange, so there is no loop.
+    window.addEventListener("hashchange", function () {
+      openControl(decodeURIComponent(window.location.hash.replace(/^#/, "")));
+    });
+
+    // Reflect any filter/search state that came in through the URL.
+    document.getElementById("search-input").value = state.search;
     render();
+    openControl(initialReqId);
   }
 
   if (document.readyState === "loading") {
