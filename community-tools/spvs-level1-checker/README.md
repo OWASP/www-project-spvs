@@ -23,6 +23,20 @@ All three emit/consume the same report schema (see
 Action run, and a skill-assisted interview produce directly comparable
 `report.json`/`report.md` output.
 
+## Which one do I want?
+
+| If you... | Use |
+|---|---|
+| ...want an answer right now about a GitHub repo | the **CLI**. Two minutes, 26 controls, no commitment. |
+| ...want to know when those 26 drift back out of compliance | the **Action**. Same checks, weekly, warning rather than blocking. |
+| ...need to cover the other 59, or aren't on GitHub at all | the **skill**. It interviews you and writes the same report. |
+| ...are doing a full audit you'll revisit over a quarter | start with the CLI, then track it in [`spvs-control-explorer`](../spvs-control-explorer/) or [`spvs-audit-workbook`](../spvs-audit-workbook/). |
+
+The usual path is CLI first, then the skill or the explorer for what's
+left, then the Action to keep it honest. The CLI's `report.json` is what
+connects them: the skill reads it to avoid re-asking what it already
+knows, and the explorer imports it to pre-fill 26 of its rows.
+
 ## Quick start
 
 ```bash
@@ -31,6 +45,9 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m spvs_check run --repo your-org/your-repo --token "$GITHUB_TOKEN"
 ```
+
+A report full of `skipped` means the token is missing scopes, not that the
+controls failed — see [`cli/README.md`](cli/README.md#why-is-everything-skipped).
 
 See each subfolder's README for details: [`cli/README.md`](cli/README.md),
 [`github-action/README.md`](github-action/README.md),
