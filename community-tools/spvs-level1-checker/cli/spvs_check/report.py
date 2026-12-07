@@ -10,6 +10,31 @@ from spvs_check.controls import CONTROL_METADATA
 
 SCHEMA_VERSION = "1.0"
 
+# The canonical status vocabulary. This is the authoritative list for all
+# three tools in this toolkit -- the CLI writes it, the skill reads and
+# produces it, and the control explorer imports it. Anything outside this
+# set is a bug, not a new category (see build_report).
+VALID_STATUSES = ("pass", "fail", "needs_review", "skipped", "error")
+
+VALID_CONFIDENCE = ("high", "medium", "low")
+
+# How this vocabulary maps onto the two audit-tracking tools, which use
+# progress-oriented wording rather than verdict-oriented wording. Defined
+# here so the mapping exists in exactly one place; the explorer's importer
+# and the skill's SKILL.md both cite this table rather than restating it.
+#
+# fail -> not_started is deliberate: a control the API says is absent has
+# not been started, as far as the tracker is concerned. needs_review maps
+# to in_progress because the evidence is partial, not because work is
+# underway -- the tracker has no better bucket for "a human must look".
+STATUS_TO_AUDIT_STATE = {
+    "pass": "implemented",
+    "fail": "not_started",
+    "needs_review": "in_progress",
+    "skipped": "not_applicable",
+    "error": "not_started",
+}
+
 
 def _now_iso() -> str:
     """UTC timestamp in ISO 8601, used for both `generated_at` and per-result `checked_at`."""
@@ -31,11 +56,24 @@ def build_report(target: dict, results: list[dict], not_automatable_req_ids: lis
         not_automatable_req_ids: req_ids with no check function at all,
             listed separately so a human knows what still needs a manual
             self-assessment.
+
+    Raises:
+        ValueError: if a result carries a status outside VALID_STATUSES, or
+            a req_id with no metadata row. Both are programming errors --
+            previously a typo'd status silently created its own summary
+            bucket, so a miscounted report looked like a correct one.
     """
     summary = {"total_checked": len(results), "pass": 0, "fail": 0, "needs_review": 0, "skipped": 0, "error": 0}
     for r in results:
-        summary[r["status"]] = summary.get(r["status"], 0) + 1
+        status = r.get("status")
+        if status not in VALID_STATUSES:
+            raise ValueError(f"{r.get('req_id')}: status {status!r} is not one of {VALID_STATUSES}")
+        summary[status] += 1
     summary["not_automatable"] = len(not_automatable_req_ids)
+
+    unknown = [req_id for req_id in not_automatable_req_ids if req_id not in CONTROL_METADATA]
+    if unknown:
+        raise ValueError(f"No control metadata for req_id(s): {', '.join(unknown)}")
 
     return {
         "schema_version": SCHEMA_VERSION,
