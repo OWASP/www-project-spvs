@@ -8,7 +8,7 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseStandard } from "../app/data/parse";
 import { readSheet, XlsxError, columnIndexFromRef } from "../app/data/xlsx";
@@ -17,6 +17,14 @@ import { scoreControls } from "../app/layers/scoring";
 import type { Standard } from "../app/data/types";
 
 const WORKBOOK = resolve("../../spvs-xlsx-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx");
+
+// That workbook belongs to a different tool, and each tool is proposed in
+// its own pull request, so a branch carrying only this tool does not have
+// it on disk. The three checks that read it are skipped there rather than
+// failed -- but NOT replaced with a local fixture, because catching drift
+// against the real file is the entire point of them. Wherever both tools
+// are checked out, which includes main and any full clone, they run.
+const HAVE_WORKBOOK = existsSync(WORKBOOK);
 
 function bytes(path: string): ArrayBuffer {
   const b = readFileSync(path);
@@ -40,7 +48,7 @@ describe("column references", () => {
 });
 
 describe("reading the real audit workbook", () => {
-  it("finds the Controls sheet and its headers", async () => {
+  it.skipIf(!HAVE_WORKBOOK)("finds the Controls sheet and its headers", async () => {
     const sheet = await readSheet(bytes(WORKBOOK), "Controls");
     expect(sheet.headers.slice(0, 3)).toEqual(["Req ID", "Requirement Name", "Requirement"]);
     // The audit columns this importer depends on.
@@ -50,7 +58,7 @@ describe("reading the real audit workbook", () => {
     expect(sheet.rows).toHaveLength(291);
   });
 
-  it("names the available sheets when asked for one that is missing", async () => {
+  it.skipIf(!HAVE_WORKBOOK)("names the available sheets when asked for one that is missing", async () => {
     await expect(readSheet(bytes(WORKBOOK), "Nope")).rejects.toThrow(/no sheet named "Nope"/);
     await expect(readSheet(bytes(WORKBOOK), "Nope")).rejects.toThrow(/Instructions, Controls, Dashboard/);
   });
@@ -63,7 +71,7 @@ describe("reading the real audit workbook", () => {
 });
 
 describe("importWorkbook", () => {
-  it("imports a blank workbook as entirely not-assessed", async () => {
+  it.skipIf(!HAVE_WORKBOOK)("imports a blank workbook as entirely not-assessed", async () => {
     const { layer, unknownIds, assessedCount } = await importWorkbook(bytes(WORKBOOK), standard);
     expect(unknownIds).toEqual([]);
     // The committed workbook ships with blank audit columns.
