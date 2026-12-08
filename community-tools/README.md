@@ -65,7 +65,7 @@ one out and have it keep working.
 
 | Tool | Shape | What it does |
 |---|---|---|
-| _Tools are added in follow-up pull requests._ | | |
+| [`spvs-webapp-control-explorer/`](spvs-webapp-control-explorer/) | Browser app | Search, filter and self-audit all 291 controls in one HTML file, with the NIST and OWASP CI/CD crosswalks. Imports the CLI's report. |
 
 ## The idea behind the set
 
