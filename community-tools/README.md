@@ -65,7 +65,7 @@ one out and have it keep working.
 
 | Tool | Shape | What it does |
 |---|---|---|
-| _Tools are added in follow-up pull requests._ | | |
+| [`spvs-cli-level1-checker/`](spvs-cli-level1-checker/) | Python CLI | Checks 26 of the 85 Level 1 controls against a live GitHub repo or org, and reports what it can't check as plainly as what it can. |
 
 ## The idea behind the set
 
