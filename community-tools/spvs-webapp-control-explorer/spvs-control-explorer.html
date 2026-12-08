@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  This tool is deliberately offline: it loads two local scripts, one local
+  stylesheet, and talks to nothing. The policy below says exactly that, so
+  a future edit that adds a CDN font, an analytics snippet, or an inline
+  handler fails visibly instead of quietly sending audit data somewhere.
+
+  There is no 'unsafe-inline' in style-src. Dynamic styling (progress bar
+  widths, status colors) is applied through the CSSOM -- node.style.width =
+  ... -- which CSP does not restrict, rather than through style attributes,
+  which it does.
+-->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<title>SPVS Control Explorer</title>
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+
+<svg class="icon-sprite" aria-hidden="true">
+  <defs>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.2" y1="4.2" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.8" y2="19.8"/><line x1="4.2" y1="19.8" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.8" y2="4.2"/></g></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.5 14.6A8.4 8.4 0 0 1 9.4 3.5a8.9 8.9 0 1 0 11.1 11.1z"/></symbol>
+    <symbol id="icon-filter" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5h16l-6 7v6l-4 2v-8z"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="19" y1="5" x2="5" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0l-4.5 4.5M12 3l4.5 4.5M4 20h16"/></symbol>
+    <symbol id="icon-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></g></symbol>
+    <symbol id="icon-list" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></g></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="icon-pulse" viewBox="0 0 24 24"><polyline points="2 12 7 12 10 20 14 4 17 12 22 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 3 21 8 12 13 3 8"/><polyline points="3 13 12 18 21 13"/><polyline points="3 18 12 23 21 18"/></g></symbol>
+    <symbol id="icon-stack" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 21 7 12 12 3 7"/><polyline points="3 12 12 17 21 12"/><polyline points="3 17 12 22 21 17"/></g></symbol>
+    <symbol id="icon-flag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M5 21V4m0 1h13l-3 4 3 4H5"/></symbol>
+    <symbol id="icon-doc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 3h7l4 4v14H7z"/><line x1="10" y1="12" x2="17" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="16" x2="17" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="12 7 12 12 16 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <div class="hero-mark" aria-hidden="true">&#9679;</div>
+      <div>
+        <h1 class="hero-title">SPVS Control Explorer</h1>
+        <p class="hero-tagline">Search, filter, sort, and self-audit every OWASP SPVS 2.0 control &mdash; right in your browser.</p>
+      </div>
+    </div>
+    <div class="hero-stats" id="hero-stats"></div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <nav class="view-tabs">
+    <button class="view-tab active" data-view="controls" type="button">
+      <svg class="icon"><use href="#icon-list"/></svg>Controls
+    </button>
+    <button class="view-tab" data-view="dashboard" type="button">
+      <svg class="icon"><use href="#icon-grid"/></svg>Dashboard
+    </button>
+  </nav>
+
+  <div class="toolbar-search">
+    <svg class="icon search-icon"><use href="#icon-search"/></svg>
+    <input type="search" id="search-input" placeholder="Search req ID, name, description, tags, notes...">
+  </div>
+
+  <div class="toolbar-actions">
+    <div class="menu-wrap">
+      <button id="export-btn" class="btn" type="button" aria-haspopup="true" aria-expanded="false">
+        <svg class="icon"><use href="#icon-download"/></svg>Export
+      </button>
+      <div id="export-menu" class="menu" role="menu" hidden>
+        <button class="menu-item" type="button" data-export="json" role="menuitem">JSON (re-importable backup)</button>
+        <button class="menu-item" type="button" data-export="csv" role="menuitem">CSV (spreadsheet)</button>
+        <button class="menu-item" type="button" data-export="md" role="menuitem">Markdown (report)</button>
+      </div>
+    </div>
+    <label class="btn" for="import-file"><svg class="icon"><use href="#icon-upload"/></svg>Import</label>
+    <input type="file" id="import-file" accept="application/json" hidden>
+    <button id="density-toggle" class="btn btn-icon" type="button"
+            aria-label="Toggle row density" title="Toggle row density">
+      <svg class="icon"><use href="#icon-list" id="density-icon-use"/></svg>
+    </button>
+    <button id="theme-toggle" class="btn btn-icon" type="button" aria-label="Toggle light/dark mode">
+      <svg class="icon"><use href="#icon-sun" id="theme-icon-use"/></svg>
+    </button>
+  </div>
+</div>
+
+<!--
+  Shown only when localStorage is unavailable or full. Without it a whole
+  audit session can be lost silently, which matters most under file://
+  where some browsers give the page an opaque origin and no storage at all.
+-->
+<div id="storage-warning" class="banner" role="alert" hidden></div>
+
+<div class="layout" id="controls-view">
+  <aside class="sidebar" id="sidebar">
+    <div class="filter-group">
+      <h3>Stage</h3>
+      <div id="filter-stage" class="filter-options"></div>
+    </div>
+
+    <div class="filter-group">
+      <h3>Maturity Level</h3>
+      <div id="filter-level" class="filter-options"></div>
+    </div>
+
+    <div class="filter-group">
+      <h3>Audit Status</h3>
+      <div id="filter-status" class="filter-options"></div>
+    </div>
+
+    <details class="filter-group">
+      <summary><h3>Sub-Category <svg class="icon chevron"><use href="#icon-chevron"/></svg></h3></summary>
+      <div id="filter-subcategory" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <details class="filter-group">
+      <summary><h3>Tags <svg class="icon chevron"><use href="#icon-chevron"/></svg></h3></summary>
+      <div id="filter-tags" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <details class="filter-group">
+      <summary><h3>Your Tags <svg class="icon chevron"><use href="#icon-chevron"/></svg></h3></summary>
+      <div id="filter-usertags" class="filter-options filter-options-scroll">
+        <p class="filter-empty-hint">Tags you add while auditing controls will show up here.</p>
+      </div>
+    </details>
+
+    <!-- Compliance crosswalks from the requirements CSV. Filtering by one
+         is how someone who already reports against NIST or the CI/CD Top 10
+         finds the SPVS controls that correspond to it. -->
+    <details class="filter-group">
+      <summary><h3>NIST 800-53 <svg class="icon chevron"><use href="#icon-chevron"/></svg></h3></summary>
+      <div id="filter-nist80053" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <details class="filter-group">
+      <summary><h3>NIST SSDF <svg class="icon chevron"><use href="#icon-chevron"/></svg></h3></summary>
+      <div id="filter-nistssdf" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <details class="filter-group">
+      <summary><h3>OWASP CI/CD Top 10 <svg class="icon chevron"><use href="#icon-chevron"/></svg></h3></summary>
+      <div id="filter-owaspcicd" class="filter-options filter-options-scroll"></div>
+    </details>
+
+    <div class="filter-group">
+      <h3>Quick views</h3>
+      <div class="filter-options">
+        <button class="btn btn-subtle btn-block" id="preset-level1" type="button">Level 1 only</button>
+        <button class="btn btn-subtle btn-block" id="preset-gaps" type="button">Unfinished only</button>
+      </div>
+    </div>
+
+    <button id="clear-filters-btn" class="btn btn-subtle" type="button">Clear all filters</button>
+  </aside>
+
+  <main class="content">
+    <div class="content-header">
+      <span id="results-count" aria-live="polite"></span>
+
+      <div class="bulk-bar">
+        <label for="bulk-status" class="bulk-label">Set all shown to</label>
+        <select id="bulk-status">
+          <option value="">Choose status...</option>
+          <option value="not_started">Not Started</option>
+          <option value="in_progress">In Progress</option>
+          <option value="implemented">Implemented</option>
+          <option value="not_applicable">Not Applicable</option>
+        </select>
+        <button id="bulk-apply" class="btn btn-subtle" type="button" disabled>Apply</button>
+      </div>
+
+      <button id="shortcuts-btn" class="btn btn-icon" type="button"
+              aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="controls-table">
+        <colgroup>
+          <col class="col-reqid"><col class="col-stage"><col class="col-subcat"><col class="col-req">
+          <col class="col-desc"><col class="col-level"><col class="col-tags"><col class="col-status"><col class="col-reviewed">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col" data-sort-key="reqId" class="sortable" aria-sort="ascending">
+              <span class="th-label">Req ID</span>
+            </th>
+            <th scope="col" data-filter-group="stage">
+              <span class="th-label sortable" data-sort-key="stage">Stage</span>
+              <button class="th-filter-btn" data-filter-group="stage" type="button" aria-expanded="false" aria-label="Filter by stage"><svg class="icon"><use href="#icon-filter"/></svg></button>
+            </th>
+            <th scope="col" data-filter-group="subCategory">
+              <span class="th-label">Sub-Category</span>
+              <button class="th-filter-btn" data-filter-group="subCategory" type="button" aria-expanded="false" aria-label="Filter by sub-category"><svg class="icon"><use href="#icon-filter"/></svg></button>
+            </th>
+            <th scope="col" data-sort-key="reqName" class="sortable">
+              <span class="th-label">Requirement</span>
+            </th>
+            <th scope="col">
+              <span class="th-label">Description</span>
+            </th>
+            <th scope="col" data-filter-group="level">
+              <span class="th-label sortable" data-sort-key="level">Level</span>
+              <button class="th-filter-btn" data-filter-group="level" type="button" aria-expanded="false" aria-label="Filter by level"><svg class="icon"><use href="#icon-filter"/></svg></button>
+            </th>
+            <th scope="col" data-filter-group="tags">
+              <span class="th-label">Tags</span>
+              <button class="th-filter-btn" data-filter-group="tags" type="button" aria-expanded="false" aria-label="Filter by tags"><svg class="icon"><use href="#icon-filter"/></svg></button>
+            </th>
+            <th scope="col" data-filter-group="status">
+              <span class="th-label sortable" data-sort-key="status">Status</span>
+              <button class="th-filter-btn" data-filter-group="status" type="button" aria-expanded="false" aria-label="Filter by status"><svg class="icon"><use href="#icon-filter"/></svg></button>
+            </th>
+            <th scope="col" data-sort-key="lastReviewed" class="sortable">
+              <span class="th-label">Reviewed</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody id="controls-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<section class="dashboard" id="dashboard-view" hidden>
+  <div class="dashboard-inner">
+    <div class="metric-card" id="metric-overall">
+      <h3><svg class="icon"><use href="#icon-pulse"/></svg>Overall Progress</h3>
+      <p class="metric-subtitle">Share of all controls in each audit status.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-stage">
+      <h3><svg class="icon"><use href="#icon-layers"/></svg>Progress by Pipeline Stage</h3>
+      <p class="metric-subtitle">% Implemented within each SPVS stage.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-level">
+      <h3><svg class="icon"><use href="#icon-stack"/></svg>Progress by Maturity Level</h3>
+      <p class="metric-subtitle">% Implemented within each maturity level &mdash; prioritize Level 1 first.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-tags">
+      <h3><svg class="icon"><use href="#icon-flag"/></svg>Weakest Coverage Areas</h3>
+      <p class="metric-subtitle">Tags with the lowest % Implemented (3+ controls), lowest first.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-docs">
+      <h3><svg class="icon"><use href="#icon-doc"/></svg>Documentation Coverage</h3>
+      <p class="metric-subtitle">Controls with an owner, evidence link, or notes recorded, regardless of status.</p>
+      <div class="metric-body"></div>
+    </div>
+
+    <div class="metric-card" id="metric-freshness">
+      <h3><svg class="icon"><use href="#icon-clock"/></svg>Review Freshness</h3>
+      <p class="metric-subtitle">How recently each control's status was last confirmed.</p>
+      <div class="metric-body"></div>
+    </div>
+  </div>
+</section>
+
+<div id="col-filter-popover" class="col-filter-popover" hidden></div>
+
+<div id="detail-backdrop" class="drawer-backdrop"></div>
+<aside id="detail-drawer" class="drawer" aria-hidden="true">
+  <div class="drawer-header">
+    <div class="drawer-heading">
+      <div class="drawer-reqid" id="detail-req-id"></div>
+      <h2 class="drawer-title" id="detail-req-name"></h2>
+    </div>
+    <button id="detail-close-btn" class="icon-btn" type="button" aria-label="Close panel">
+      <svg class="icon"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <p class="drawer-description" id="detail-req-description"></p>
+
+    <div class="drawer-pills">
+      <span class="pill" id="detail-stage"></span>
+      <span class="pill" id="detail-subcategory"></span>
+      <span class="pill" id="detail-level"></span>
+    </div>
+    <div class="drawer-pills" id="detail-csv-tags"></div>
+
+    <div class="drawer-mappings" id="detail-mappings"></div>
+
+    <form id="detail-form">
+      <label for="detail-status">Status</label>
+      <select id="detail-status">
+        <option value="not_started">Not Started</option>
+        <option value="in_progress">In Progress</option>
+        <option value="implemented">Implemented</option>
+        <option value="not_applicable">Not Applicable</option>
+      </select>
+
+      <label for="detail-owner">Owner</label>
+      <input type="text" id="detail-owner" placeholder="Who is responsible for this control">
+
+      <label for="detail-evidence">Evidence / Link</label>
+      <input type="text" id="detail-evidence" placeholder="Doc link, ticket, or other evidence reference">
+      <!-- Only ever populated for http/https URLs; see app.js safeHref(). -->
+      <a id="detail-evidence-link" class="evidence-link" rel="noopener noreferrer" target="_blank" hidden>Open link</a>
+
+      <label for="detail-usertags">Your Tags</label>
+      <input type="text" id="detail-usertags" placeholder="Comma-separated, e.g. needs-vendor-follow-up, q1-review">
+
+      <label for="detail-notes">Notes</label>
+      <textarea id="detail-notes" rows="5" placeholder="Anything else worth recording"></textarea>
+
+      <p class="detail-meta">Last reviewed: <span id="detail-last-reviewed">never</span></p>
+    </form>
+  </div>
+</aside>
+
+<div id="shortcuts-backdrop" class="drawer-backdrop"></div>
+<div id="shortcuts-dialog" class="shortcuts-dialog" role="dialog" aria-modal="true"
+     aria-labelledby="shortcuts-title" hidden>
+  <div class="drawer-header">
+    <h2 class="drawer-title" id="shortcuts-title">Keyboard shortcuts</h2>
+    <button id="shortcuts-close" class="icon-btn" type="button" aria-label="Close">
+      <svg class="icon"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+  <dl class="shortcuts-list">
+    <dt><kbd>/</kbd></dt><dd>Focus the search box</dd>
+    <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>Move down / up the control list</dd>
+    <dt><kbd>Enter</kbd></dt><dd>Open the focused control</dd>
+    <dt><kbd>1</kbd>-<kbd>4</kbd></dt><dd>Set the focused control's status</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close the panel, popover, or this dialog</dd>
+    <dt><kbd>?</kbd></dt><dd>Show this dialog</dd>
+  </dl>
+  <p class="shortcuts-note">
+    Status keys map in the order shown in the Status column:
+    1 Not Started, 2 In Progress, 3 Implemented, 4 Not Applicable.
+  </p>
+</div>
+
+<footer class="footer">
+  Community-maintained, unofficial, not an OWASP-endorsed certification. Everything you enter here
+  stays in your browser &mdash; nothing is sent anywhere. Export regularly to back up your audit.
+</footer>
+
+<script src="src/data.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
