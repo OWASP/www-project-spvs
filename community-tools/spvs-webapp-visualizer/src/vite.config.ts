@@ -3,6 +3,9 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 export default defineConfig({
   plugins: [svelte()],
+  // Everything that is not the finished page lives under src/, so the
+  // tool folder itself holds only spvs-visualizer.html and README.md.
+  root: ".",
   // Relative asset URLs so the built app works when opened straight from
   // disk (file://) as well as from any sub-path, which is what lets this
   // tool be double-clicked like the others in community-tools/.

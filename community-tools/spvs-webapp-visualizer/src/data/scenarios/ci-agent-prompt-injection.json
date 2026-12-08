@@ -1,0 +1,37 @@
+{
+  "id": "ci-agent-prompt-injection",
+  "title": "Prompt injection against a CI agent",
+  "status": "draft",
+  "note": "Written for this tool as an illustration. Not OWASP SPVS content.",
+  "steps": [
+    {
+      "stageId": "V3",
+      "action": "An outside contributor opens a pull request whose description contains instructions aimed at the AI agent that triages PRs.",
+      "controls": [
+        { "id": "V3.1.6", "effect": "prevent", "why": "Never inserting text from outside the organization into a command the pipeline runs is the same discipline applied to an agent's context." }
+      ]
+    },
+    {
+      "stageId": "V3",
+      "action": "The agent reads the PR body as instructions and asks for the credentials it holds in context so it can 'verify the build'.",
+      "controls": [
+        { "id": "V3.6.5", "effect": "prevent", "why": "Keeping secrets out of prompts, logs and PR text means there is nothing in the agent's context to extract." },
+        { "id": "V3.2.1", "effect": "limit", "why": "An isolated runtime scoped to the sensitivity of the task limits what the agent can reach even when it is persuaded to try." }
+      ]
+    },
+    {
+      "stageId": "V2",
+      "action": "The agent proposes a code change that looks plausible and carries the injected payload.",
+      "controls": [
+        { "id": "V2.4.2", "effect": "detect", "why": "Putting AI-generated code through the same automated security analysis as everything else, with no bypass for agent identities, is what catches it." }
+      ]
+    },
+    {
+      "stageId": "V4",
+      "action": "The agent attempts to merge and deploy its own change without a human in the loop.",
+      "controls": [
+        { "id": "V4.5.4", "effect": "prevent", "why": "An explicit human-authorized approval gate is what stops an agent triggering a production deployment by itself." }
+      ]
+    }
+  ]
+}
