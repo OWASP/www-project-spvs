@@ -1,16 +1,30 @@
 /*
  * Design tokens. One file for colour, type, spacing and motion.
  *
+ * The palette is spvs-webapp-control-explorer's, so the two browser
+ * tools read as one product. Every status that exists in both carries
+ * the identical hex there and here.
+ *
  * Rules encoded here, from the brief:
- *  - Level colours are three steps of ONE hue (blue), darkest at L1.
- *    L1 is the foundation, so it reads heaviest.
+ *  - Level colours are three steps of ONE hue (blue), with L1 the most
+ *    prominent step in each theme. L1 is the foundation, so it reads
+ *    heaviest: darkest against a light page, brightest against a dark
+ *    one. The explorer's blue/purple/pink ramp is deliberately NOT
+ *    copied -- three hues imply three unrelated categories rather than
+ *    one scale.
  *  - Status carries a shape or pattern as well as a colour, so the charts
  *    survive greyscale printing and colour-blind readers. The shape is
- *    applied by components via --status-*-glyph.
+ *    applied by components via --status-*-glyph. It also does the work
+ *    of separating the two greys, not-applicable and not-assessed.
  *  - Orange is reserved for threat and attack views. Nothing else may use
  *    --threat-*; if a chart needs a warm accent it gets --accent-warm.
+ *    The explorer has no threat material to borrow a colour from, and
+ *    orange is unused elsewhere in this palette.
  *  - Motion is capped at 300ms and removed entirely under
  *    prefers-reduced-motion.
+ *
+ * Status colours are sized for TEXT on a tint of themselves, which is a
+ * harder job than a chart fill, and each clears WCAG AA that way.
  */
 
 :root {
@@ -39,8 +53,9 @@
   --space-6: 2rem;
   --space-8: 3rem;
 
+  /* Radii match the explorer's: 8px controls, 10px inputs, 14px cards. */
   --radius-sm: 4px;
-  --radius: 8px;
+  --radius: 9px;
   --radius-lg: 14px;
   --radius-pill: 999px;
 
@@ -54,21 +69,22 @@
   --motion-slow: 300ms;
   --ease: cubic-bezier(0.2, 0, 0.2, 1);
 
-  /* --- level: one hue, three steps, darkest at L1 ----------------------- */
-  --level-1: #1d4ed8;
-  --level-2: #4f8ff7;
-  --level-3: #a9c9fb;
+  /* --- level: one hue, three steps, L1 most prominent ------------------- */
+  --level-1: #335fcc;
+  --level-2: #6d8fe0;
+  --level-3: #b9cbf2;
   --level-1-ink: #ffffff;
-  --level-2-ink: #0b1d3a;
-  --level-3-ink: #0b1d3a;
+  --level-2-ink: #0a0b0f;
+  --level-3-ink: #0a0b0f;
 
   /* --- status: colour + a glyph for non-colour encoding ----------------- */
-  --status-met: #15803d;
-  --status-compensating: #0f766e;
-  --status-partial: #b45309;
-  --status-not-met: #b91c1c;
-  --status-not-applicable: #64748b;
-  --status-not-assessed: #cbd5e1;
+  /* met / partial / not-applicable are the explorer's own values. */
+  --status-met: #166e3b;
+  --status-compensating: #0f7a6e;
+  --status-partial: #815a0d;
+  --status-not-met: #b3261e;
+  --status-not-applicable: #5a606b;
+  --status-not-assessed: #5e6471;
 
   --status-met-glyph: "●";
   --status-compensating-glyph: "◆";
@@ -82,48 +98,54 @@
   --threat-soft: #ffedd5;
 
   /* --- neutral surfaces (light) ----------------------------------------- */
-  --bg: #f7f9fc;
+  --bg: #f4f5f8;
   --surface: #ffffff;
-  --surface-2: #eef2f7;
-  --border: #d4dde8;
-  --border-strong: #b4c2d4;
-  --text: #0f1d30;
-  --text-muted: #55657c;
-  --accent: #1d4ed8;
-  --accent-warm: #7c3aed; /* purple, so orange stays reserved */
-  --shadow: rgba(15, 29, 48, 0.18);
-  --focus: #1d4ed8;
+  --surface-2: #eef0f4;
+  --border: #dde1e7;
+  --border-strong: #c9cfd8;
+  --border-soft: #e7e9ee;      /* the page's dot texture */
+  --text: #15171c;
+  --text-muted: #5a606b;
+  --accent: #335fcc;
+  --accent-warm: #8338d6;      /* purple, so orange stays reserved */
+  --accent-soft: #335fcc18;    /* focus ring */
+  --accent-contrast: #ffffff;
+  --shadow: rgba(30, 35, 45, 0.14);
+  --focus: #335fcc;
 }
 
 :root[data-theme="dark"] {
-  --level-1: #60a5fa;
-  --level-2: #3b70c4;
+  --level-1: #6d9bff;
+  --level-2: #3d6ac0;
   --level-3: #24406e;
-  --level-1-ink: #06142b;
+  --level-1-ink: #0a0b0f;
   --level-2-ink: #ffffff;
   --level-3-ink: #dbe7fb;
 
-  --status-met: #4ade80;
-  --status-compensating: #5eead4;
-  --status-partial: #fbbf24;
-  --status-not-met: #f87171;
-  --status-not-applicable: #94a3b8;
-  --status-not-assessed: #3b4756;
+  --status-met: #3ec971;
+  --status-compensating: #35c4b4;
+  --status-partial: #e0a93d;
+  --status-not-met: #ef5f74;
+  --status-not-applicable: #a0a4ba;
+  --status-not-assessed: #8f949e;
 
   --threat: #fb923c;
   --threat-soft: #4a2410;
 
-  --bg: #0a1220;
-  --surface: #111c2e;
-  --surface-2: #17243a;
-  --border: #243449;
-  --border-strong: #354964;
-  --text: #e6edf7;
-  --text-muted: #94a6bf;
-  --accent: #60a5fa;
-  --accent-warm: #c4b5fd;
-  --shadow: rgba(0, 0, 0, 0.55);
-  --focus: #93c5fd;
+  --bg: #0a0b0f;
+  --surface: #13151b;
+  --surface-2: #1a1d25;
+  --border: #272b36;
+  --border-strong: #323744;
+  --border-soft: #1d2029;
+  --text: #edeff2;
+  --text-muted: #8d94a3;
+  --accent: #6d9bff;
+  --accent-warm: #b26bff;
+  --accent-soft: #6d9bff22;
+  --accent-contrast: #0a0b0f;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --focus: #6d9bff;
 }
 
 @media (prefers-reduced-motion: reduce) {

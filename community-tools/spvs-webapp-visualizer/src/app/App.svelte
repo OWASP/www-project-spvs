@@ -34,7 +34,7 @@
   const THEME_KEY = "spvs_viz_theme";
 
   let route = $state<RouteState>({ view: DEFAULT_VIEW, params: {}, control: null });
-  let theme = $state<"light" | "dark">("light");
+  let theme = $state<"light" | "dark">("dark");
 
   const current = $derived(VIEWS_BY_ID.get(route.view) ?? VIEWS_BY_ID.get(DEFAULT_VIEW)!);
 
@@ -76,8 +76,10 @@
     } catch {
       /* storage unavailable */
     }
-    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-    applyTheme(saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light");
+    // Dark unless the reader has chosen otherwise here, matching
+    // spvs-webapp-control-explorer. Following the OS preference instead
+    // meant the two tools could disagree on the same machine.
+    applyTheme(saved === "dark" || saved === "light" ? saved : "dark");
 
     layerStore.load();
 

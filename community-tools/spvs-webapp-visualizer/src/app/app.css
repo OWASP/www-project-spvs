@@ -13,7 +13,11 @@ body {
 
 body {
   margin: 0;
-  background: var(--bg);
+  /* The explorer's dot texture, so the page reads the same under both
+     tools. Decorative only -- it sits behind every surface. */
+  background:
+    radial-gradient(circle, var(--border-soft) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
@@ -62,13 +66,25 @@ body {
   min-height: 100vh;
 }
 
+/* The explorer's hero treatment, scaled to this app's slimmer bar: two
+   accent glows bleeding in from the top corners, over a translucent
+   blurred surface. */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--surface);
+  background:
+    radial-gradient(900px 180px at 12% -60%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%),
+    radial-gradient(700px 160px at 88% -70%, color-mix(in srgb, var(--accent-warm) 20%, transparent), transparent 70%),
+    color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
   border-bottom: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .brand {
@@ -80,8 +96,14 @@ body {
 .brand-title {
   margin: 0;
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  /* The explorer's gradient wordmark. */
+  background: linear-gradient(90deg, var(--text), var(--text) 50%, var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .brand-version {
   font-size: var(--text-xs);
@@ -102,16 +124,21 @@ body {
   padding: 0 var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
+  font-weight: 500;
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
+  transition: background var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease),
+    transform 0.1s var(--ease);
 }
 .btn:hover {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
+  background: var(--surface);
+  border-color: var(--accent);
+}
+.btn:active {
+  transform: translateY(1px);
 }
 
 .body {
@@ -124,7 +151,6 @@ body {
 
 .rail {
   border-right: 1px solid var(--border);
-  background: var(--surface);
   padding: var(--space-3) var(--space-2) var(--space-6);
   overflow-y: auto;
 }
@@ -160,8 +186,11 @@ body {
 .nav-link:hover {
   background: var(--surface-2);
 }
+/* Mixed against --surface rather than transparent: the rail is see-
+   through onto the textured page, and over that the tint drops the
+   accent label to 4.35:1, under AA. */
 .nav-link[aria-current="page"] {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   color: var(--accent);
   font-weight: 600;
 }
@@ -250,6 +279,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: 0 16px 40px -18px var(--shadow);
 }
 .stat strong {
   display: block;
@@ -303,8 +333,14 @@ body {
 .vrow { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-4); }
 .vinput, .vselect {
   min-height: var(--tap-min); padding: 0 var(--space-3);
-  border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-sm);
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--text-sm);
+  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
+}
+.vinput:focus, .vselect:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .vchip {
   display: inline-flex; align-items: center; gap: var(--space-1);
