@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!--
+  Everything this app needs is bundled. The policy says so, so a future
+  edit that adds a CDN font, an analytics snippet or a remote icon set
+  fails visibly instead of quietly sending assessment data somewhere.
+
+  'unsafe-inline' is present for style-src only because Svelte injects
+  component styles as inline <style> blocks at runtime. script-src has no
+  'unsafe-inline': the production build pins the one inline script by
+  sha256 hash instead. frame-ancestors is deliberately absent -- it is
+  ignored when delivered via <meta> and only logs an error.
+-->
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'"
+/>
+<title>SPVS 2.0 Visualizer</title>
+<meta name="description" content="Interactive visualizer for the OWASP Secure Pipeline Verification Standard 2.0. All data stays in your browser." />
+</head>
+<body>
+<div id="app"></div>
+<noscript>
+  <p style="padding:1rem;font-family:system-ui,sans-serif">
+    This visualizer needs JavaScript. The underlying standard is available as a
+    CSV in the OWASP SPVS repository, and the other tools in community-tools/
+    work without it.
+  </p>
+</noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

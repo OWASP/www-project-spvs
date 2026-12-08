@@ -1,0 +1,18 @@
+OWASP_SPVS_2.0_-en_Requirements.csv
+
+Verbatim copy of 2.0/OWASP_SPVS_2.0_-en_Requirements.csv from this
+repository, bundled so the built app is self-contained and can be opened
+without a server.
+
+  source path   2.0/OWASP_SPVS_2.0_-en_Requirements.csv
+  source commit 5294455e8e1b85f7d7600043bafafaed8e8989fe
+  source date   2026-11-17
+  rows          291 controls
+
+Do not edit this copy. tests/csv-drift.test.ts asserts it is byte-identical
+to the canonical file, so an edit here -- or an update there that is not
+mirrored -- fails the build.
+
+OWASP SPVS is licensed CC BY-SA 4.0. See ../../../LICENSE.md.
+Attribution: OWASP Secure Pipeline Verification Standard (SPVS) 2.0,
+https://github.com/OWASP/www-project-spvs

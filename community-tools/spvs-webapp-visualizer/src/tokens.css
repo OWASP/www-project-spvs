@@ -1,0 +1,132 @@
+/*
+ * Design tokens. One file for colour, type, spacing and motion.
+ *
+ * Rules encoded here, from the brief:
+ *  - Level colours are three steps of ONE hue (blue), darkest at L1.
+ *    L1 is the foundation, so it reads heaviest.
+ *  - Status carries a shape or pattern as well as a colour, so the charts
+ *    survive greyscale printing and colour-blind readers. The shape is
+ *    applied by components via --status-*-glyph.
+ *  - Orange is reserved for threat and attack views. Nothing else may use
+ *    --threat-*; if a chart needs a warm accent it gets --accent-warm.
+ *  - Motion is capped at 300ms and removed entirely under
+ *    prefers-reduced-motion.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* --- type ------------------------------------------------------------ */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.6875rem;   /* 11px - chart labels, chips */
+  --text-sm: 0.8125rem;   /* 13px - body in dense UI */
+  --text-base: 0.9375rem; /* 15px - body */
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+
+  /* --- spacing (4px base) ---------------------------------------------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Minimum interactive size. The brief requires 44px; dense charts opt
+     out of the box model but still resolve taps to the nearest mark. */
+  --tap-min: 44px;
+
+  /* --- motion ----------------------------------------------------------- */
+  --motion-fast: 120ms;
+  --motion: 200ms;
+  --motion-slow: 300ms;
+  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+
+  /* --- level: one hue, three steps, darkest at L1 ----------------------- */
+  --level-1: #1d4ed8;
+  --level-2: #4f8ff7;
+  --level-3: #a9c9fb;
+  --level-1-ink: #ffffff;
+  --level-2-ink: #0b1d3a;
+  --level-3-ink: #0b1d3a;
+
+  /* --- status: colour + a glyph for non-colour encoding ----------------- */
+  --status-met: #15803d;
+  --status-partial: #b45309;
+  --status-not-met: #b91c1c;
+  --status-not-applicable: #64748b;
+  --status-not-assessed: #cbd5e1;
+
+  --status-met-glyph: "●";
+  --status-partial-glyph: "◐";
+  --status-not-met-glyph: "✕";
+  --status-not-applicable-glyph: "—";
+  --status-not-assessed-glyph: "○";
+
+  /* --- threat / attack views ONLY --------------------------------------- */
+  --threat: #c2410c;
+  --threat-soft: #ffedd5;
+
+  /* --- neutral surfaces (light) ----------------------------------------- */
+  --bg: #f7f9fc;
+  --surface: #ffffff;
+  --surface-2: #eef2f7;
+  --border: #d4dde8;
+  --border-strong: #b4c2d4;
+  --text: #0f1d30;
+  --text-muted: #55657c;
+  --accent: #1d4ed8;
+  --accent-warm: #7c3aed; /* purple, so orange stays reserved */
+  --shadow: rgba(15, 29, 48, 0.18);
+  --focus: #1d4ed8;
+}
+
+:root[data-theme="dark"] {
+  --level-1: #60a5fa;
+  --level-2: #3b70c4;
+  --level-3: #24406e;
+  --level-1-ink: #06142b;
+  --level-2-ink: #ffffff;
+  --level-3-ink: #dbe7fb;
+
+  --status-met: #4ade80;
+  --status-partial: #fbbf24;
+  --status-not-met: #f87171;
+  --status-not-applicable: #94a3b8;
+  --status-not-assessed: #3b4756;
+
+  --threat: #fb923c;
+  --threat-soft: #4a2410;
+
+  --bg: #0a1220;
+  --surface: #111c2e;
+  --surface-2: #17243a;
+  --border: #243449;
+  --border-strong: #354964;
+  --text: #e6edf7;
+  --text-muted: #94a6bf;
+  --accent: #60a5fa;
+  --accent-warm: #c4b5fd;
+  --shadow: rgba(0, 0, 0, 0.55);
+  --focus: #93c5fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion: 0ms;
+    --motion-slow: 0ms;
+  }
+}
