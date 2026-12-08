@@ -12,13 +12,26 @@
   --accent-soft: #6d9bff22;
   --accent-contrast: #0a0b0f;
   --shadow: rgba(0, 0, 0, 0.5);
+  --surface-2: var(--elevated);
   --level-1: #6d9bff;
   --level-2: #b26bff;
   --level-3: #ff6bb2;
-  --status-not_started: #6b7280;
+  /* A level chip paints its number ON the level colour, so each level
+     carries its own ink. White fails on all three here (2.70 / 3.26 /
+     2.63); dark ink clears AA on all three (7.29 / 6.03 / 7.49). */
+  --level-1-ink: #0a0b0f;
+  --level-2-ink: #0a0b0f;
+  --level-3-ink: #0a0b0f;
+  /* Status colours are read as TEXT on an 18% tint of themselves, which
+     is a far harder job than a chart fill. Each is the original hue
+     walked just far enough to clear AA against that tint -- measured on
+     the rendered page, not computed against an assumed backdrop. The two
+     greys are separated as well as passing, so "not started" and "not
+     applicable" stay tellable apart. */
+  --status-not_started: #8f949e;
   --status-in_progress: #e0a93d;
   --status-implemented: #3ec971;
-  --status-not_applicable: #8b8fa3;
+  --status-not_applicable: #a0a4ba;
 }
 
 :root[data-theme="light"] {
@@ -35,12 +48,18 @@
   --accent-soft: #335fcc18;
   --accent-contrast: #ffffff;
   --shadow: rgba(30, 35, 45, 0.14);
+  --surface-2: var(--elevated-2);
   --level-1: #335fcc;
   --level-2: #8338d6;
-  --level-3: #d6338f;
-  --status-not_started: #6b7280;
-  --status-in_progress: #9a6b0f;
-  --status-implemented: #1c8a4a;
+  /* One step darker than #d6338f, which gave 4.44 against white and 4.43
+     against dark ink -- it passed with neither. */
+  --level-3: #cc2d87;
+  --level-1-ink: #ffffff;
+  --level-2-ink: #ffffff;
+  --level-3-ink: #ffffff;
+  --status-not_started: #5e6471;
+  --status-in_progress: #815a0d;
+  --status-implemented: #166e3b;
   --status-not_applicable: #5a606b;
 }
 
@@ -627,12 +646,11 @@ td {
   border-radius: 50%;
   font-size: 12px;
   font-weight: 700;
-  color: #fff;
 }
 
-.level-chip.level-1 { background: var(--level-1); }
-.level-chip.level-2 { background: var(--level-2); }
-.level-chip.level-3 { background: var(--level-3); }
+.level-chip.level-1 { background: var(--level-1); color: var(--level-1-ink); }
+.level-chip.level-2 { background: var(--level-2); color: var(--level-2-ink); }
+.level-chip.level-3 { background: var(--level-3); color: var(--level-3-ink); }
 
 .tag-chip {
   display: inline-flex;
