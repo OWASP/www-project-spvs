@@ -8,10 +8,10 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 
-const bundled = fileURLToPath(new URL("../data/OWASP_SPVS_2.0_-en_Requirements.csv", import.meta.url));
-const canonical = fileURLToPath(new URL("../../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv", import.meta.url));
+const bundled = resolve("data/OWASP_SPVS_2.0_-en_Requirements.csv");
+const canonical = resolve("../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv");
 
 describe("bundled CSV provenance", () => {
   it("is byte-identical to 2.0/OWASP_SPVS_2.0_-en_Requirements.csv", () => {
@@ -19,7 +19,7 @@ describe("bundled CSV provenance", () => {
   });
 
   it("records the source commit in SOURCE.txt", () => {
-    const source = readFileSync(fileURLToPath(new URL("../data/SOURCE.txt", import.meta.url)), "utf8");
+    const source = readFileSync(resolve("data/SOURCE.txt"), "utf8");
     expect(source).toMatch(/source commit [0-9a-f]{40}/);
   });
 });

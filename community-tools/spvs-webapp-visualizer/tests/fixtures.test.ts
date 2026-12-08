@@ -9,12 +9,12 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { parseStandard } from "../src/data/parse";
 import { matchesNistId } from "../src/data/ids";
 
 const csv = readFileSync(
-  fileURLToPath(new URL("../data/OWASP_SPVS_2.0_-en_Requirements.csv", import.meta.url)),
+  resolve("data/OWASP_SPVS_2.0_-en_Requirements.csv"),
   "utf8",
 );
 const std = parseStandard(csv);

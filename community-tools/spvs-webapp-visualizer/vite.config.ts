@@ -26,7 +26,10 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
+    // jsdom, not node: the .xlsx reader uses DOMParser and
+    // DecompressionStream -- the same APIs it uses in the browser -- so
+    // the tests exercise the real code path rather than a shim.
+    environment: "jsdom",
     include: ["tests/**/*.test.ts"],
   },
 });
