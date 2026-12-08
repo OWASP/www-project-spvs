@@ -65,7 +65,7 @@ one out and have it keep working.
 
 | Tool | Shape | What it does |
 |---|---|---|
-| _Tools are added in follow-up pull requests._ | | |
+| [`spvs-xlsx-audit-workbook/`](spvs-xlsx-audit-workbook/) | Excel workbook | All 291 controls and every CSV field in a spreadsheet, with a live dashboard. For people who'd rather be handed a file. |
 
 ## The idea behind the set
 
