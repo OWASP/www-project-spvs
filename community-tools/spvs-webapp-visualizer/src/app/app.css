@@ -141,6 +141,42 @@ body {
   transform: translateY(1px);
 }
 
+/* Persistent across every view -- it sits outside the per-view {#if},
+   so native <details> keeps its open/closed state across navigation. */
+.about {
+  margin: var(--space-3) var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.about summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.about summary::-webkit-details-marker {
+  display: none;
+}
+.about[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+.about-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.about-body strong {
+  color: var(--text);
+}
+
 .body {
   display: grid;
   grid-template-columns: 236px 1fr;

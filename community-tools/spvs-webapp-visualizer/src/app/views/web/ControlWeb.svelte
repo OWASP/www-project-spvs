@@ -37,12 +37,14 @@
           key: s,
           label: STATUS_META[s].label,
           color: `var(${STATUS_META[s].colorVar})`,
+          glyph: STATUS_META[s].glyph,
           count: score.counts[s],
         }))
       : [1, 2, 3].map((l) => ({
           key: String(l),
           label: `Level ${l}`,
           color: `var(--level-${l})`,
+          glyph: undefined as string | undefined,
           count: standard.controls.filter((c) => c.level === l).length,
         })),
   );
@@ -168,7 +170,11 @@
 
   <ul class="legend">
     {#each legend as item (item.key)}
-      <li><span class="swatch" style:background={item.color}></span>{item.label} <span class="legend-count">{item.count}</span></li>
+      <li>
+        <span class="swatch" style:background={item.color}></span>
+        {#if item.glyph}<span class="legend-glyph" style:color={item.color}>{item.glyph}</span>{/if}
+        {item.label} <span class="legend-count">{item.count}</span>
+      </li>
     {/each}
   </ul>
 </div>
@@ -235,6 +241,7 @@
   }
   .legend li { display: flex; align-items: center; gap: var(--space-2); }
   .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .legend-glyph { font-weight: 700; }
   .legend-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
 
   .table-wrap { max-height: 60vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }

@@ -9,7 +9,7 @@
   const layer = $derived(layerStore.current);
   const legend = $derived(
     layer
-      ? Object.entries(STATUS_META).map(([k, m]) => ({ key: k, label: m.label, color: `var(${m.colorVar})` }))
+      ? Object.entries(STATUS_META).map(([k, m]) => ({ key: k, label: m.label, color: `var(${m.colorVar})`, glyph: m.glyph }))
       : [1, 2, 3].map((l) => ({ key: String(l), label: `Level ${l}`, color: `var(--level-${l})` })),
   );
   function tint(id: string, level: number): string {

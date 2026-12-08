@@ -7,7 +7,7 @@
   import ChartFrame from "../components/ChartFrame.svelte";
 
   const layer = $derived(layerStore.current);
-  const legend = $derived(Object.entries(STATUS_META).map(([k, m]) => ({ key: k, label: m.label, color: `var(${m.colorVar})` })));
+  const legend = $derived(Object.entries(STATUS_META).map(([k, m]) => ({ key: k, label: m.label, color: `var(${m.colorVar})`, glyph: m.glyph })));
 </script>
 
 <ChartFrame

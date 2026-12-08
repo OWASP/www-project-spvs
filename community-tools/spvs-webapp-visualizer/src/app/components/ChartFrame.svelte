@@ -9,7 +9,14 @@
    */
   import type { Snippet } from "svelte";
 
-  interface LegendItem { key: string; label: string; color: string; count?: number }
+  interface LegendItem {
+    key: string;
+    label: string;
+    color: string;
+    /** Non-colour encoding (the status glyph), so the legend itself survives greyscale and colour-blindness. */
+    glyph?: string;
+    count?: number;
+  }
 
   let {
     title,
@@ -54,7 +61,9 @@
     <ul class="legend">
       {#each legend as item (item.key)}
         <li>
-          <span class="swatch" style:background={item.color}></span>{item.label}
+          <span class="swatch" style:background={item.color}></span>
+          {#if item.glyph}<span class="legend-glyph" style:color={item.color}>{item.glyph}</span>{/if}
+          {item.label}
           {#if item.count !== undefined}<span class="legend-count">{item.count}</span>{/if}
         </li>
       {/each}
@@ -87,6 +96,7 @@
   }
   .legend li { display: flex; align-items: center; gap: var(--space-2); }
   .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+  .legend-glyph { font-weight: 700; }
   .legend-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
 
   .chart-note { margin: var(--space-3) 0 0; font-size: var(--text-xs); color: var(--text-muted); }
