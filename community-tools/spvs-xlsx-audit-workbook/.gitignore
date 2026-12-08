@@ -1,0 +1,8 @@
+# Written by `python3 src/generate_workbook.py --demo` for screenshots only.
+# The demo copy carries fabricated audit data and must never be committed --
+# the distributed workbook has to ship with blank audit columns.
+SPVS_2.0_Audit_Workbook_demo.xlsx
+
+# Byte-cache from importing the generator (e.g. to check column layout).
+__pycache__/
+*.pyc
