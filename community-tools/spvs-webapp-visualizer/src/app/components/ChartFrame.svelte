@@ -65,10 +65,13 @@
 </section>
 
 <style>
+  /* The explorer's card treatment: a lifted panel over the textured
+     page, not a flat block. */
   .chart-frame {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
+    box-shadow: 0 16px 40px -18px var(--shadow);
     padding: var(--space-4);
   }
   .chart-head { display: flex; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-3); }
