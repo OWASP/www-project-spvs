@@ -1,0 +1,13 @@
+# Exact pins for the GitHub Action's install path only.
+#
+# The CLI's own requirements.txt uses ranges (requests>=2.31, PyYAML>=6.0),
+# which is right for a developer running the tool locally. It is the wrong
+# default here: this file decides what executes on *someone else's* CI
+# runner, where an upstream release could change the running code with no
+# change on their side. Pin exactly, bump deliberately.
+#
+# These are the same two libraries, and the same rationale, as
+# ../spvs-cli-level1-checker/requirements.txt -- see that file for why each
+# is a dependency at all, and ../DEVELOPMENT.md for the dependency policy.
+requests==2.34.2
+PyYAML==6.0.4
