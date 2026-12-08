@@ -13,6 +13,8 @@ CI/CD Top 10, and plan how to close the gaps.
 > bundled standard with nothing loaded, and an uploaded workbook overlays
 > onto all of them. Depth varies — see [What each view does](#what-each-view-does).
 
+![Control web — the standard by level, with nothing loaded](screenshots/control-web.png)
+
 ## Quick start
 
 1. Open **`spvs-visualizer.html`** in a browser. That is the whole app:
@@ -29,6 +31,12 @@ page's Content-Security-Policy permits no network destination at all —
 and **Delete my data** removes it.
 
 ## Uploading an audit workbook
+
+Upload a filled-in workbook and every view recolours in place. Nothing
+else about the page changes — the same twenty views, now answering "where
+are we" instead of "what is there".
+
+![Periodic table with an assessment loaded, every control coloured by status](screenshots/periodic-table.png)
 
 Only the audit columns are read: Status, Owner, Evidence / Link, Notes and
 Last Reviewed, keyed by Req ID. Control text, level and mappings always
@@ -138,6 +146,19 @@ no empty state anywhere. Uploading a workbook recolours them.
 
 Views 6, 7, 9, 13 and 19 describe the standard itself, so an assessment
 does not change them.
+
+**10. Gap radar** — which stages are furthest from the target, at each of
+the three cumulative target levels. The chart and the table carry the same
+numbers, so the view is readable either way.
+
+![Gap radar: completion by stage at each target level](screenshots/gap-radar.png)
+
+**20. Attack replay** — an attack walked step by step, each step naming
+the controls that would prevent, detect or limit it. The scenarios are
+this tool's own illustrations, not SPVS content, and say so on screen;
+the build fails if one cites a control ID that does not exist.
+
+![Attack replay: a poisoned dependency, step by step](screenshots/attack-replay.png)
 
 ### Honest about depth
 
