@@ -64,12 +64,14 @@
 
   /* --- status: colour + a glyph for non-colour encoding ----------------- */
   --status-met: #15803d;
+  --status-compensating: #0f766e;
   --status-partial: #b45309;
   --status-not-met: #b91c1c;
   --status-not-applicable: #64748b;
   --status-not-assessed: #cbd5e1;
 
   --status-met-glyph: "●";
+  --status-compensating-glyph: "◆";
   --status-partial-glyph: "◐";
   --status-not-met-glyph: "✕";
   --status-not-applicable-glyph: "—";
@@ -102,6 +104,7 @@
   --level-3-ink: #dbe7fb;
 
   --status-met: #4ade80;
+  --status-compensating: #5eead4;
   --status-partial: #fbbf24;
   --status-not-met: #f87171;
   --status-not-applicable: #94a3b8;

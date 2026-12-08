@@ -9,14 +9,76 @@ Standard 2.0. Twenty views over one data model: explore the shape of the
 standard, assess a team against it, trace controls to NIST and the OWASP
 CI/CD Top 10, and plan how to close the gaps.
 
-> **Status: in progress.** Phase 0 of 5 is complete — the data model,
-> routing, design tokens and app shell. Each view says which phase it
-> arrives in. See [Build phases](#build-phases).
+> **Status: in progress.** The data model, the app shell and the first
+> view are working, and you can already upload a filled-in audit workbook
+> to see where you stand. Each remaining view says which phase it arrives
+> in. See [Build phases](#build-phases).
 
 ## Quick start
 
-Open **`spvs-visualizer.html`** in a browser. That is the whole app: one
-file, no server, no install, nothing fetched at runtime.
+1. Open **`spvs-visualizer.html`** in a browser. That is the whole app:
+   one file, no server, no install, nothing fetched at runtime.
+2. You immediately see the standard itself — all 291 controls. **There is
+   no empty state and nothing to load first.**
+3. To see where *you* stand, fill in
+   [`spvs-xlsx-audit-workbook`](../spvs-xlsx-audit-workbook/) and drop the
+   `.xlsx` onto **Upload workbook**. The same picture recolours from "what
+   the standard contains" to "what we have done".
+
+Your assessment stays in this browser. It is never sent anywhere — the
+page's Content-Security-Policy permits no network destination at all —
+and **Delete my data** removes it.
+
+## Uploading an audit workbook
+
+Only the audit columns are read: Status, Owner, Evidence / Link, Notes and
+Last Reviewed, keyed by Req ID. Control text, level and mappings always
+come from the bundled CSV, so an old workbook cannot drag stale
+requirement wording in with it.
+
+Anything the import could not use is reported rather than silently
+dropped — control ids the standard does not know, status values outside
+the dropdown, and evidence links that were not `http`/`https`.
+
+### How workbook statuses score
+
+| Workbook status | Scores | In the denominator? |
+|---|---|---|
+| Implemented | 1 | yes |
+| **N/A - Compensating Control** | **1** | **yes** |
+| In Progress | 0.5 | yes |
+| Not Started | 0 | yes |
+| Not Applicable | — | **no** |
+| *(blank)* | 0 | yes, as not assessed |
+
+`N/A - Compensating Control` is not `Not Applicable`. The workbook's own
+README defines it as meeting the intent a different way, so it counts as
+met and keeps its own glyph. Treating it as not-applicable would let a
+team that met fifty controls via compensating measures look unassessed
+rather than complete.
+
+Completion is always shown beside **assessed coverage**, so a half-finished
+assessment is not mistaken for a failing one. When nothing is applicable
+the figure is `N/A`, never 0% or 100%.
+
+## Reading .xlsx without a dependency
+
+An `.xlsx` is a ZIP of XML, so reading one needs an inflate. The obvious
+library, SheetJS `xlsx`, is stuck on npm at 0.18.5 with two unfixed
+high-severity advisories (prototype pollution and ReDoS) and would fail
+this project's own dependency-audit gate.
+
+Instead [`src/data/zip.ts`](src/data/zip.ts) walks the ZIP central
+directory and hands the bytes to the platform's `DecompressionStream`,
+and [`src/data/xlsx.ts`](src/data/xlsx.ts) parses the XML with the
+platform's `DOMParser` — which does not resolve external entities, so an
+uploaded file cannot use XXE to reach the filesystem or the network.
+**No new runtime dependency.**
+
+Uploads are treated as hostile: a 2 MB cap, caps on entry count and
+inflated size (checked *while* inflating, so a zip bomb is rejected
+before it is expanded), encrypted and ZIP64 archives refused, and path
+traversal in entry names rejected.
 
 ## Why one big HTML file
 
@@ -103,8 +165,9 @@ Two parsing rules worth knowing:
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Parser, types, fixtures, tokens, shell, routing | **done** |
-| 1 | Filters, detail panel, views 1, 4, 5 | next |
-| 2 | Layers, scoring, views 12, 10, 11 | |
+| 1a | Workbook upload, layers, scoring, view 1 (control web) | **done** |
+| 1b | Filters, detail panel, views 4, 5 | next |
+| 2 | Views 12, 10, 11 | |
 | 3 | Views 7, 8, 9 | |
 | 4 | Views 13-17 | |
 | 5 | Views 2, 3, 6, 18, 19, 20 | |

@@ -9,7 +9,10 @@
   import { onMount } from "svelte";
   import { standard } from "./lib/standard";
   import { DEFAULT_VIEW, readRoute, writeRoute, type RouteState } from "./lib/router";
-  import { GROUP_LABELS, VIEWS, VIEWS_BY_ID, viewsInGroup, type ViewGroup } from "./lib/views";
+  import { GROUP_LABELS, VIEWS_BY_ID, viewsInGroup, type ViewGroup } from "./lib/views";
+  import { layerStore } from "./layers/store.svelte";
+  import UploadBar from "./components/UploadBar.svelte";
+  import ControlWeb from "./views/web/ControlWeb.svelte";
 
   const GROUPS: ViewGroup[] = ["explore", "map", "assess", "learn"];
   const THEME_KEY = "spvs_viz_theme";
@@ -59,6 +62,8 @@
     }
     const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
     applyTheme(saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light");
+
+    layerStore.load();
 
     syncFromUrl();
     if (!window.location.hash) writeRoute(route);
@@ -140,23 +145,20 @@
         <p class="view-question">{current.question}</p>
       </div>
 
-      <div class="stat-row">
-        <div class="stat"><strong>{standard.controls.length}</strong><span>Controls</span></div>
-        <div class="stat"><strong>{standard.stages.length}</strong><span>Stages</span></div>
-        <div class="stat"><strong>{standard.subCategories.length}</strong><span>Sub-categories</span></div>
-        <div class="stat"><strong>{standard.controls.filter((c) => c.level === 1).length}</strong><span>Level 1</span></div>
-        <div class="stat"><strong>{standard.controls.filter((c) => c.level === 2).length}</strong><span>Level 2</span></div>
-        <div class="stat"><strong>{standard.controls.filter((c) => c.level === 3).length}</strong><span>Level 3</span></div>
-      </div>
+      <UploadBar />
 
-      <div class="placeholder">
-        <h3>Not built yet &mdash; phase {current.phase}</h3>
-        <p>{current.question}</p>
-        <p>
-          The data model, routing and tokens are in place. This view arrives in
-          phase {current.phase} of the build.
-        </p>
-      </div>
+      {#if current.id === "web"}
+        <ControlWeb />
+      {:else}
+        <div class="placeholder">
+          <h3>Not built yet &mdash; phase {current.phase}</h3>
+          <p>{current.question}</p>
+          <p>
+            The standard is already loaded, so this view will render without
+            needing an upload. A workbook, if you have one, overlays onto it.
+          </p>
+        </div>
+      {/if}
 
       <p class="data-note">
         Data: OWASP SPVS {standard.version}, {standard.controls.length} controls, read from the
