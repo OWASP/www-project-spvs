@@ -65,7 +65,7 @@ one out and have it keep working.
 
 | Tool | Shape | What it does |
 |---|---|---|
-| _Tools are added in follow-up pull requests._ | | |
+| [`spvs-skill-level1-self-assessment/`](spvs-skill-level1-self-assessment/) | Claude Code skill | Interviews you through the 59 Level 1 controls no API can check, merging the CLI's results into one report. |
 
 ## The idea behind the set
 
