@@ -31,12 +31,18 @@
   const expandedControls = $derived(
     expanded === null ? [] : standard.controls.filter((c) => c.tags.includes(expanded as string)),
   );
+
+  const legend = [
+    { key: "tag", label: "Tag (circle size = control count)", color: "var(--level-2)" },
+    { key: "selected", label: "Selected tag", color: "var(--accent)" },
+  ];
 </script>
 
 <ChartFrame
   title="Tag constellation"
   subtitle="{nodes.length} tags · {shown.length} of {edges.length} co-occurrences shown"
   note="Edges join tags that appear on the same control. Weak edges are hidden by default and all 291 controls are never drawn at once — select a tag to list its controls."
+  {legend}
 >
   {#snippet chart()}
     <div class="vrow">

@@ -52,6 +52,13 @@
     teams: "Team comparison",
     peers: "Peer overlay",
   } as const;
+
+  // Only the diff table colours anything (the added/dropped text), so
+  // only that mode gets a legend -- teams and peers have nothing to key.
+  const diffLegend = [
+    { key: "added", label: "Added at this target", color: "var(--status-met)", glyph: "+" },
+    { key: "removed", label: "Dropped at this target", color: "var(--status-not-met)", glyph: "−" },
+  ];
 </script>
 
 <ChartFrame
@@ -66,6 +73,7 @@
     : mode === "teams"
       ? "Teams are not ranked. Completion is shown beside assessed coverage so an unfinished assessment is not read as a failing one."
       : "Compares which controls each target level brings into scope. Load assessments to diff them against each other."}
+  legend={mode === "diff" ? diffLegend : []}
 >
   {#snippet chart()}
     {#if mode === "diff"}

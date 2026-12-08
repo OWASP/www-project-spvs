@@ -4,7 +4,7 @@
   import { layerStore } from "../layers/store.svelte";
   import { controlsWithMapping } from "../lib/viewdata";
   import { scoreControls, formatPercent, formatCoverage, statusOf } from "../layers/scoring";
-  import { STATUS_META } from "../layers/types";
+  import { STATUS_META, STATUSES } from "../layers/types";
   import cicdNames from "../../data/reference/cicd.json";
   import ChartFrame from "../components/ChartFrame.svelte";
 
@@ -18,12 +18,21 @@
     controls: mapped.filter((c) => c.stageId === s.id),
   })));
   const risk = $derived(RISKS.find((r) => r.id === selected)!);
+
+  // The glyph+colour per control only appears once a layer is loaded, so
+  // the legend is gated the same way.
+  const legend = $derived(
+    layer
+      ? STATUSES.map((s) => ({ key: s, label: STATUS_META[s].label, color: `var(${STATUS_META[s].colorVar})`, glyph: STATUS_META[s].glyph }))
+      : [],
+  );
 </script>
 
 <ChartFrame
   title="{risk.id} — {risk.name}"
   subtitle="{mapped.length} mapped control{mapped.length === 1 ? '' : 's'}{layer ? ` · ${formatPercent(score.completion)} complete · ${formatCoverage(score)}` : ''}"
   note="These are controls the standard maps to this risk. A mapping is not proof of mitigation, so this says mapped controls, never protected."
+  {legend}
 >
   {#snippet chart()}
     <div class="vrow">

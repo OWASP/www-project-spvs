@@ -4,7 +4,7 @@
   import { layerStore } from "../layers/store.svelte";
   import { gapControls } from "../lib/viewdata";
   import { scoreControls, formatPercent, formatCoverage, statusOf } from "../layers/scoring";
-  import { STATUS_META } from "../layers/types";
+  import { STATUS_META, STATUSES } from "../layers/types";
   import type { Level } from "../data/types";
   import ChartFrame from "../components/ChartFrame.svelte";
 
@@ -25,6 +25,14 @@
       };
     }),
   );
+
+  // The per-stage bar and the gaps table both colour by status once a
+  // layer loads; before that the bar is just "in scope", one colour.
+  const legend = $derived(
+    layer
+      ? STATUSES.map((s) => ({ key: s, label: STATUS_META[s].label, color: `var(${STATUS_META[s].colorVar})`, glyph: STATUS_META[s].glyph }))
+      : [{ key: "scope", label: `In scope at L${target}`, color: `var(--level-${target})` }],
+  );
 </script>
 
 <ChartFrame
@@ -33,6 +41,7 @@
     ? `Target L${target}: ${inScope.length} controls in scope · ${formatPercent(score.completion)} complete · ${formatCoverage(score)}`
     : `Target L${target} puts ${inScope.length} of ${standard.controls.length} controls in scope`}
   note={layer ? "" : "With no assessment loaded this shows what each target commits you to. Upload a workbook to turn in-scope into not-met."}
+  {legend}
 >
   {#snippet chart()}
     <div class="vrow">
