@@ -1,0 +1,86 @@
+req_id,req_name,stage,checked_by
+V1.1.1,Documented Software Pipeline,Plan,interview
+V1.1.2,Secure Development Policy Coverage,Plan,interview
+V1.1.3,Secure Open Source Software Policy,Plan,interview
+V1.1.4,Secrets and Credentials Policy,Plan,interview
+V1.1.5,Developer Acknowledgement of Secure Development Policy,Plan,interview
+V1.1.9,Secure Coding Standard,Plan,interview
+V1.2.1,Role-Specific Secure Development Training,Plan,interview
+V1.3.6,MFA on the Version Control System,Plan,spvs-check CLI
+V1.3.8,Secret Encryption at Rest and in Transit,Plan,interview
+V1.3.9,Phishing-Resistant MFA for Publishing Accounts,Plan,interview
+V1.3.12,Read-Only Default Workflow Permissions,Plan,spvs-check CLI
+V1.4.1,AI Agent Non-Human Identity Registration,Plan,interview
+V1.5.1,Endpoint Protection Running,Plan,interview
+V1.5.2,Endpoint Protection Update Cadence,Plan,interview
+V1.5.3,Full Disk Encryption on Developer Laptops,Plan,interview
+V1.5.4,Patch Management on Developer Laptops,Plan,interview
+V1.5.5,Automatic Screen Lock on Developer Machines,Plan,interview
+V1.6.1,Approved Development Tooling,Plan,interview
+V1.6.2,Approved IDE Plugins,Plan,interview
+V1.6.3,IDE Plugin Update Cadence,Plan,interview
+V1.6.9,Workspace Trust Before Repository Open,Plan,interview
+V1.6.10,Approved AI Coding Assistant Policy,Plan,interview
+V1.6.11,Development Tooling Version Currency,Plan,interview
+V1.7.2,AI Tool and Framework Inventory,Plan,interview
+V1.7.3,Model Integration and Endpoint Inventory,Plan,interview
+V1.7.4,MCP and Tool Server Inventory,Plan,interview
+V1.8.1,Role-Based Access Control in Version Control,Plan,spvs-check CLI
+V1.8.2,Ignore File Coverage for Sensitive Content,Plan,spvs-check CLI
+V2.1.1,Lint Scanning Cadence,Develop,interview
+V2.1.2,Lint Finding Remediation,Develop,interview
+V2.4.1,AI-Generated Change Review Enforcement,Develop,interview
+V2.4.2,Security Analysis of AI-Generated Code,Develop,interview
+V2.4.3,Dependency and License Analysis of AI-Generated Code,Develop,interview
+V2.4.4,Secret Detection on AI-Generated Changes,Develop,interview
+V2.4.5,Misconfiguration Analysis of AI-Generated IaC,Develop,interview
+V2.5.1,No Hardcoded Credentials in Repositories,Develop,spvs-check CLI
+V2.5.2,No Plaintext Secrets in Local Environment Files,Develop,interview
+V2.5.3,System Prompt Secret Review Before Commit,Develop,interview
+V2.6.3,Dependency Version Pinning,Develop,spvs-check CLI
+V2.6.4,Install Script Execution Disabled by Default,Develop,interview
+V2.6.11,Open Source Secure Coding Policy Enforcement,Develop,interview
+V3.1.1,Build Server Hardening and Patching,Integrate (CI*),interview
+V3.1.6,No Interpolation of External Text into Pipeline Commands,Integrate (CI*),spvs-check CLI
+V3.1.7,Lockfile-Exact Dependency Installation,Integrate (CI*),spvs-check CLI
+V3.4.1,Secrets Manager or Built-In Credential Store,Integrate (CI*),spvs-check CLI
+V3.4.2,Restricted Visibility of Pipeline Secrets,Integrate (CI*),spvs-check CLI
+V3.4.3,Secret Masking in Pipeline Logs,Integrate (CI*),spvs-check CLI
+V3.6.5,Secret Exclusion from Model Context Channels,Integrate (CI*),interview
+V3.7.1,First Party Code Scanning in CI,Integrate (CI*),spvs-check CLI
+V3.7.2,CI First Party Scanning Tool Version Currency,Integrate (CI*),spvs-check CLI
+V3.7.3,CI First Party Scanning Ruleset Freshness,Integrate (CI*),interview
+V3.7.4,Dependency Scanning in CI,Integrate (CI*),spvs-check CLI
+V3.7.5,CI Dependency Scanning Tool Version Currency,Integrate (CI*),spvs-check CLI
+V3.7.6,CI Dependency Scanning Vulnerability Database Freshness,Integrate (CI*),interview
+V3.7.7,Secrets Detection Scanning in CI,Integrate (CI*),spvs-check CLI
+V3.7.8,CI Secrets Detection Tool Version Currency,Integrate (CI*),spvs-check CLI
+V3.7.9,CI Secrets Detection Rule Freshness,Integrate (CI*),interview
+V3.7.10,IaC Security Scanning in CI,Integrate (CI*),spvs-check CLI
+V3.7.11,CI IaC Scanning Tool Version Currency,Integrate (CI*),spvs-check CLI
+V3.7.12,CI IaC Scanning Ruleset Freshness,Integrate (CI*),interview
+V3.7.13,CI IaC Policy Enforcement Configuration,Integrate (CI*),interview
+V3.7.14,Dynamic Application Security Testing,Integrate (CI*),spvs-check CLI
+V3.7.17,Branch Protection Rule Enforcement,Integrate (CI*),spvs-check CLI
+V3.7.22,Lint Enforcement in CI,Integrate (CI*),spvs-check CLI
+V3.7.23,Lint Finding Remediation Before Merge,Integrate (CI*),spvs-check CLI
+V3.8.1,Untrusted Classification of External Content Sources,Integrate (CI*),interview
+V3.8.3,Deterministic Validation of Model Output Before Action,Integrate (CI*),interview
+V3.9.1,Deterministic Policy Enforcement for Privileged Actions,Integrate (CI*),interview
+V3.9.2,Agent Tool Invocation Allowlist,Integrate (CI*),interview
+V3.11.3,Untrusted Handling of Retrieved Content,Integrate (CI*),interview
+V3.12.2,MCP and Tool Server Authentication,Integrate (CI*),interview
+V3.13.2,Artifact Checksum Validation Before Deployment,Integrate (CI*),interview
+V3.13.7,Immutable Release Tags and Version References,Integrate (CI*),spvs-check CLI
+V4.1.1,Release Candidate Security Assessment,Release (CD*),interview
+V4.3.1,Pipeline Policy Documentation and Review,Release (CD*),interview
+V4.4.1,Automated Deployment Scripting,Release (CD*),interview
+V4.5.3,Prohibition of Agent Self-Approval,Release (CD*),interview
+V4.5.4,Human Approval Gate for Agent-Triggered Deployment,Release (CD*),spvs-check CLI
+V4.9.1,System Prompt Version Control and Review,Release (CD*),spvs-check CLI
+V4.9.3,System Prompt Secret Exclusion,Release (CD*),interview
+V5.3.1,Timely Patch and Update Application,Operate,interview
+V5.4.7,Publish Notification and Unexpected Release Investigation,Operate,interview
+V5.4.9,Pipeline Definition Change Alerting,Operate,interview
+V5.5.1,Agent Action Logging with Identity Context,Operate,interview
+V5.6.1,Human Approval for Irreversible Agent Operations,Operate,interview
