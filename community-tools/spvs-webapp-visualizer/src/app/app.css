@@ -166,15 +166,10 @@ body {
   border-bottom: 1px solid var(--border);
 }
 .about-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  margin: 0;
   padding: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-muted);
-}
-.about-body strong {
-  color: var(--text);
 }
 
 .body {
