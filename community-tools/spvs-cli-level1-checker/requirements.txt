@@ -1,0 +1,7 @@
+# requests: GitHub REST API client. Well-maintained (commits within the last
+# week as of writing, multiple active human contributors beyond dependabot).
+requests>=2.31
+# PyYAML: parses workflow YAML structurally for the interpolation/lockfile
+# heuristic checks, instead of fragile raw-text scanning. Actively
+# maintained -- 6.0.4 released days before this was written.
+PyYAML>=6.0

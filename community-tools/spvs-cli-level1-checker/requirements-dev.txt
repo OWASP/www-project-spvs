@@ -1,0 +1,4 @@
+-r requirements.txt
+# pytest: test runner. Industry-standard, actively maintained, dev-only
+# (never shipped to end users running this CLI).
+pytest>=8.0
