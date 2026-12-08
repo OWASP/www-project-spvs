@@ -1,0 +1,165 @@
+name: "SPVS Level 1 Checker"
+description: "Checks a GitHub repo against the GitHub-API-checkable subset of OWASP SPVS 2.0 Level 1 controls."
+author: "Cameron-w-owasp"
+
+inputs:
+  repo:
+    description: "OWNER/REPO to check"
+    required: false
+    default: ${{ github.repository }}
+  org:
+    description: "GitHub org, required for org-level checks (V1.3.6, V1.3.12)"
+    required: false
+    default: ""
+  github-token:
+    description: >
+      Token used to call the GitHub API. Must NOT rely on the default
+      ${{ github.token }} — that token lacks the admin/org scopes most
+      checks need. Provide a PAT with repo admin (and org admin, if using
+      --org) read access via a repository secret.
+    required: true
+  stages:
+    description: "Comma-separated: plan,develop,integrate,release,operate (default: all)"
+    required: false
+    default: ""
+  controls:
+    description: "Comma-separated req_ids, overrides stages"
+    required: false
+    default: ""
+  format:
+    description: "json | markdown | both"
+    required: false
+    default: "both"
+  fail-on:
+    description: >
+      fail | any-not-pass | never. Defaults to "never": this action warns
+      but does not block. Switch to "fail" once you have triaged the
+      findings and want SPVS results to gate the build.
+    required: false
+    default: "never"
+  redact-identities:
+    description: "true to replace collaborator logins in evidence with counts (recommended when the report artifact is widely readable)"
+    required: false
+    default: "false"
+
+outputs:
+  report-json-path:
+    description: "Path to the generated report.json"
+    value: ${{ steps.run-check.outputs.report-json-path }}
+  report-markdown-path:
+    description: "Path to the generated report.md"
+    value: ${{ steps.run-check.outputs.report-markdown-path }}
+  pass-count:
+    description: "Number of controls that passed"
+    value: ${{ steps.summarize.outputs.pass-count }}
+  fail-count:
+    description: "Number of controls that failed"
+    value: ${{ steps.summarize.outputs.fail-count }}
+  needs-review-count:
+    description: "Number of controls needing human review"
+    value: ${{ steps.summarize.outputs.needs-review-count }}
+  not-automatable-count:
+    description: "Number of Level 1 controls this tool cannot check at all"
+    value: ${{ steps.summarize.outputs.not-automatable-count }}
+
+runs:
+  using: "composite"
+  steps:
+    # Third-party actions are pinned to a full commit SHA, not a tag. A tag
+    # is a mutable ref the upstream owner can re-point at any commit, which
+    # makes `@v7` a standing supply-chain risk in a security tool. The
+    # trailing comment records which release the SHA corresponds to.
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.11"
+
+    # Installed from requirements-action.txt (exact `==` pins), not the
+    # CLI's range-pinned requirements.txt. A range is fine for a developer
+    # running the CLI locally; inside someone else's CI it means an
+    # upstream release can change what executes on their runner without
+    # any change on their side.
+    - name: Install spvs-check dependencies
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: pip install --disable-pip-version-check -r "$ACTION_PATH/requirements-action.txt"
+
+    # SECURITY (SPVS V3.1.6): every input is passed through `env:` and read
+    # as a quoted shell variable. Interpolating `${{ inputs.x }}` directly
+    # into this `run:` body would splice caller-controlled text into the
+    # shell source itself -- and a caller is free to wire these inputs to
+    # `github.event.*`, which an attacker controls. Passing them as
+    # environment values keeps them data, never code. Do not "simplify"
+    # this back into inline expressions.
+    - name: Run spvs-check
+      id: run-check
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/../spvs-cli-level1-checker
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_ORG: ${{ inputs.org }}
+        INPUT_STAGES: ${{ inputs.stages }}
+        INPUT_CONTROLS: ${{ inputs.controls }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_REDACT: ${{ inputs.redact-identities }}
+      run: |
+        set -eo pipefail
+
+        # `if` blocks rather than `test && ...` one-liners on purpose: under
+        # `set -e` a top-level `A && B` whose test fails aborts the step.
+        ARGS=(--repo "$INPUT_REPO" --format "$INPUT_FORMAT" --fail-on "$INPUT_FAIL_ON" --output-dir ./spvs-report)
+        if [ -n "$INPUT_ORG" ]; then ARGS+=(--org "$INPUT_ORG"); fi
+        if [ -n "$INPUT_STAGES" ]; then ARGS+=(--stage "$INPUT_STAGES"); fi
+        if [ -n "$INPUT_CONTROLS" ]; then ARGS+=(--controls "$INPUT_CONTROLS"); fi
+        if [ "$INPUT_REDACT" = "true" ]; then ARGS+=(--redact-identities); fi
+
+        # The CLI's own exit code is the gate (see --fail-on). It is
+        # captured rather than allowed to abort the step, so the report
+        # still gets summarized and uploaded even on a gating failure.
+        set +e
+        python -m spvs_check run "${ARGS[@]}"
+        echo "check-exit-code=$?" >> "$GITHUB_OUTPUT"
+        set -e
+
+        echo "report-json-path=./spvs-report/report.json" >> "$GITHUB_OUTPUT"
+        echo "report-markdown-path=./spvs-report/report.md" >> "$GITHUB_OUTPUT"
+
+    # Renders the report into the run's job summary and emits one
+    # ::warning:: annotation per non-passing control. Both are free in
+    # permission terms -- unlike SARIF upload (security-events: write) or a
+    # PR comment (pull-requests: write), neither of which this action asks
+    # for. Warn loudly, escalate only when the caller opts in via fail-on.
+    - name: Summarize results
+      id: summarize
+      if: always()
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: python "$ACTION_PATH/render_summary.py" ./spvs-report/report.json
+
+    - name: Upload report
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: spvs-level1-report
+        path: ./spvs-report
+
+    # Re-raises the CLI's gating exit code after the report has been
+    # summarized and uploaded, so a `fail-on` gate still fails the job.
+    - name: Apply gate
+      if: always()
+      shell: bash
+      env:
+        CHECK_EXIT_CODE: ${{ steps.run-check.outputs.check-exit-code }}
+        RUN_CHECK_OUTCOME: ${{ steps.run-check.outcome }}
+      run: |
+        # If the check step itself died before recording an exit code, fail
+        # rather than defaulting to 0 and silently reporting success.
+        if [ "$RUN_CHECK_OUTCOME" = "failure" ] && [ -z "$CHECK_EXIT_CODE" ]; then
+          echo "::error::spvs-check step failed before producing a result."
+          exit 1
+        fi
+        exit "${CHECK_EXIT_CODE:-0}"

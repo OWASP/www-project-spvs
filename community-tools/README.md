@@ -65,7 +65,7 @@ one out and have it keep working.
 
 | Tool | Shape | What it does |
 |---|---|---|
-| _Tools are added in follow-up pull requests._ | | |
+| [`spvs-github-action-level1-checker/`](spvs-github-action-level1-checker/) | GitHub Action | Runs the CLI in your own CI on a schedule, warning on drift rather than blocking. |
 
 ## The idea behind the set
 
