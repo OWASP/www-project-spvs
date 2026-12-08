@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const bundled = resolve("data/OWASP_SPVS_2.0_-en_Requirements.csv");
-const canonical = resolve("../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv");
+const canonical = resolve("../../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv");
 
 describe("bundled CSV provenance", () => {
   it("is byte-identical to 2.0/OWASP_SPVS_2.0_-en_Requirements.csv", () => {

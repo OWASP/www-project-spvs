@@ -2,9 +2,8 @@
   /**
    * App shell: nav, theme, routing. Views mount into <main>.
    *
-   * Phase 0 ships the frame and a placeholder per view, so routing,
-   * layout and the dark/light token set can be verified before any
-   * chart exists. Each phase replaces placeholders with real views.
+   * Every view renders the standard by default -- there is no empty
+   * state anywhere. An uploaded assessment is an overlay on top.
    */
   import { onMount } from "svelte";
   import { standard } from "./lib/standard";
@@ -13,6 +12,23 @@
   import { layerStore } from "./layers/store.svelte";
   import UploadBar from "./components/UploadBar.svelte";
   import ControlWeb from "./views/web/ControlWeb.svelte";
+  import Sunburst from "./views/Sunburst.svelte";
+  import Subway from "./views/Subway.svelte";
+  import PeriodicTable from "./views/PeriodicTable.svelte";
+  import Heatmap from "./views/Heatmap.svelte";
+  import Constellation from "./views/Constellation.svelte";
+  import Sankey from "./views/Sankey.svelte";
+  import RiskLens from "./views/RiskLens.svelte";
+  import FrameworkLookup from "./views/FrameworkLookup.svelte";
+  import Radar from "./views/Radar.svelte";
+  import Equaliser from "./views/Equaliser.svelte";
+  import Matrix from "./views/Matrix.svelte";
+  import Compare from "./views/Compare.svelte";
+  import Target from "./views/Target.svelte";
+  import Roadmap from "./views/Roadmap.svelte";
+  import SkillTree from "./views/SkillTree.svelte";
+  import VersionHistory from "./views/VersionHistory.svelte";
+  import AttackReplay from "./views/AttackReplay.svelte";
 
   const GROUPS: ViewGroup[] = ["explore", "map", "assess", "learn"];
   const THEME_KEY = "spvs_viz_theme";
@@ -112,7 +128,7 @@
                 >
                   <span class="nav-n">{v.n}</span>
                   <span>{v.title}</span>
-                  {#if v.phase > 0}<span class="nav-soon">P{v.phase}</span>{/if}
+                  
                 </a>
               </li>
             {/each}
@@ -147,17 +163,26 @@
 
       <UploadBar />
 
-      {#if current.id === "web"}
-        <ControlWeb />
-      {:else}
-        <div class="placeholder">
-          <h3>Not built yet &mdash; phase {current.phase}</h3>
-          <p>{current.question}</p>
-          <p>
-            The standard is already loaded, so this view will render without
-            needing an upload. A workbook, if you have one, overlays onto it.
-          </p>
-        </div>
+      {#if current.id === "web"}<ControlWeb />
+      {:else if current.id === "sunburst"}<Sunburst />
+      {:else if current.id === "subway"}<Subway />
+      {:else if current.id === "table"}<PeriodicTable />
+      {:else if current.id === "heatmap"}<Heatmap />
+      {:else if current.id === "constellation"}<Constellation />
+      {:else if current.id === "sankey"}<Sankey />
+      {:else if current.id === "risk"}<RiskLens />
+      {:else if current.id === "lookup"}<FrameworkLookup />
+      {:else if current.id === "radar"}<Radar />
+      {:else if current.id === "equaliser"}<Equaliser />
+      {:else if current.id === "matrix"}<Matrix />
+      {:else if current.id === "diff"}<Compare mode="diff" />
+      {:else if current.id === "teams"}<Compare mode="teams" />
+      {:else if current.id === "target"}<Target />
+      {:else if current.id === "roadmap"}<Roadmap />
+      {:else if current.id === "peers"}<Compare mode="peers" />
+      {:else if current.id === "skilltree"}<SkillTree />
+      {:else if current.id === "history"}<VersionHistory />
+      {:else if current.id === "replay"}<AttackReplay />
       {/if}
 
       <p class="data-note">

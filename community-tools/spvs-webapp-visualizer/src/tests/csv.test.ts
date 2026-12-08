@@ -8,10 +8,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseCsvObjects } from "../src/data/csv";
-import { compareIds, matchesNistId, nistBaseId, splitMulti, stageIdOf, subIdOf } from "../src/data/ids";
-import { parseStandard } from "../src/data/parse";
-import { CsvError } from "../src/data/types";
+import { parseCsv, parseCsvObjects } from "../app/data/csv";
+import { compareIds, matchesNistId, nistBaseId, splitMulti, stageIdOf, subIdOf } from "../app/data/ids";
+import { parseStandard } from "../app/data/parse";
+import { CsvError } from "../app/data/types";
 
 describe("parseCsv", () => {
   it("reads plain rows", () => {

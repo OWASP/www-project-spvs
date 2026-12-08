@@ -10,13 +10,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseStandard } from "../src/data/parse";
-import { readSheet, XlsxError, columnIndexFromRef } from "../src/data/xlsx";
-import { importWorkbook } from "../src/layers/workbook";
-import { scoreControls } from "../src/layers/scoring";
-import type { Standard } from "../src/data/types";
+import { parseStandard } from "../app/data/parse";
+import { readSheet, XlsxError, columnIndexFromRef } from "../app/data/xlsx";
+import { importWorkbook } from "../app/layers/workbook";
+import { scoreControls } from "../app/layers/scoring";
+import type { Standard } from "../app/data/types";
 
-const WORKBOOK = resolve("../spvs-xlsx-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx");
+const WORKBOOK = resolve("../../spvs-xlsx-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx");
 
 function bytes(path: string): ArrayBuffer {
   const b = readFileSync(path);

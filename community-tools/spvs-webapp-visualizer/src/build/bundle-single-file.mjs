@@ -30,7 +30,9 @@ import { readFileSync, readdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const DIST = "dist";
-const OUT = "spvs-visualizer.html";
+// One level up: the finished page is the tool's entry point and
+// belongs at the folder root, beside the README.
+const OUT = "../spvs-visualizer.html";
 
 const files = readdirSync(join(DIST, "assets"));
 const jsFiles = files.filter((f) => f.endsWith(".js"));
@@ -102,6 +104,20 @@ html = html.replace("</body>", () => `<script>${scriptBody}</script>\n</body>`);
 const inlined = html.match(/<script>([\s\S]*)<\/script>/)?.[1];
 if (inlined !== scriptBody) {
   throw new Error("inlined script does not match the hashed body; the CSP hash would not validate");
+}
+
+// This file is committed into a Jekyll site. Jekyll renders .html through
+// Liquid, which treats {{ and {% as template syntax -- a minifier that
+// emitted either would break the build of the whole OWASP project
+// website, not just this tool. Today's output contains neither; this
+// makes sure a future one cannot change that silently.
+for (const token of ["{{", "{%"]) {
+  if (html.includes(token)) {
+    throw new Error(
+      `output contains "${token}", which Jekyll would interpret as Liquid template syntax ` +
+        "and fail the site build. Adjust the build so it is not emitted.",
+    );
+  }
 }
 
 writeFileSync(OUT, html, "utf8");

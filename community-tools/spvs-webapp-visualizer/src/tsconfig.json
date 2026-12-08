@@ -18,5 +18,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts"]
+  "include": ["app/**/*.ts", "app/**/*.svelte", "tests/**/*.ts", "build/**/*.mjs"]
 }

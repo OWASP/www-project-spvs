@@ -9,8 +9,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseStandard } from "../src/data/parse";
-import { computeWebLayout, minimumSeparation } from "../src/views/web/layout";
+import { parseStandard } from "../app/data/parse";
+import { computeWebLayout, minimumSeparation } from "../app/views/web/layout";
 
 const std = parseStandard(readFileSync(resolve("data/OWASP_SPVS_2.0_-en_Requirements.csv"), "utf8"));
 

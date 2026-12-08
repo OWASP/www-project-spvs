@@ -10,8 +10,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseStandard } from "../src/data/parse";
-import { matchesNistId } from "../src/data/ids";
+import { parseStandard } from "../app/data/parse";
+import { matchesNistId } from "../app/data/ids";
 
 const csv = readFileSync(
   resolve("data/OWASP_SPVS_2.0_-en_Requirements.csv"),
