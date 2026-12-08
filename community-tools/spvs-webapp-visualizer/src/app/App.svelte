@@ -115,22 +115,8 @@
   </header>
 
   <details class="about">
-    <summary>What this is, and how to read it</summary>
-    <div class="about-body">
-      <p>
-        Twenty views over the OWASP SPVS {standard.version} standard — {standard.controls.length} controls, 5
-        pipeline stages, 3 maturity levels. Every view renders the standard itself, with nothing uploaded.
-      </p>
-      <p>
-        <strong>Colour means level</strong> (L1/L2/L3) until you upload a filled-in audit workbook. Once one is
-        loaded, the same views recolour to <strong>status</strong> instead — met, partial, not met, and so on —
-        turning "what the standard contains" into "where this pipeline stands". Status colours carry their own
-        shape too (●, ◐, ✕…), so the picture still reads without colour.
-      </p>
-      <p>
-        Every chart below has its own legend, and a "View as table" toggle for reading the same data as text.
-      </p>
-    </div>
+    <summary>What this view is, and how to read it</summary>
+    <p class="about-body">{current.interpret}</p>
   </details>
 
   <div class="body">
