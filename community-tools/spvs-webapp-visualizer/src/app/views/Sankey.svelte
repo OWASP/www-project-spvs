@@ -1,6 +1,6 @@
 <script lang="ts">
   /** View 7: which stages address which external risks or practices. */
-  import { sankey, sankeyLinkHorizontal } from "d3-sankey";
+  import { sankey, sankeyLinkHorizontal } from "@plotly/d3-sankey";
   import { standard } from "../lib/standard";
   import ChartFrame from "../components/ChartFrame.svelte";
 
