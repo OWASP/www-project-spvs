@@ -90,6 +90,15 @@ export class ZipArchive {
       const commentLen = view.getUint16(p + 32, true);
       const localHeaderOffset = view.getUint32(p + 42, true);
 
+      // A truncated or crafted archive can declare a name/extra/comment
+      // length that runs past the buffer. Catch that here with a ZipError
+      // rather than letting the Uint8Array constructor below throw a bare
+      // RangeError, which would skip the caller's "not a readable .xlsx"
+      // handling and surface a raw stack trace instead.
+      if (p + 46 + nameLen + extraLen + commentLen > data.byteLength) {
+        throw new ZipError(`corrupt central directory at entry ${i + 1}`);
+      }
+
       const name = new TextDecoder("utf-8").decode(new Uint8Array(data, p + 46, nameLen));
       // Only ever read by exact, known name, but reject traversal anyway
       // so this stays safe if it is reused for anything that writes.
