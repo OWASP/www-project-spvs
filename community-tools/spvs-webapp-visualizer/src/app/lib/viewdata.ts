@@ -1,0 +1,70 @@
+/**
+ * Derived slices of the standard that several views need.
+ *
+ * Pure functions over (standard, layer). Keeping them here rather than
+ * inside components means a view's shape can be unit tested without a
+ * DOM, and two views asking the same question get the same answer.
+ */
+
+import type { Control, Level, Standard, SubCategory } from "../data/types";
+import type { Layer } from "../layers/types";
+import { scoreControls, type Score } from "../layers/scoring";
+
+export interface SubRow {
+  sub: SubCategory;
+  stageShort: string;
+  byLevel: Record<Level, Control[]>;
+  total: number;
+  score: Score;
+}
+
+/** One row per sub-category, with its controls split by level. */
+export function subCategoryRows(standard: Standard, layer: Layer | null): SubRow[] {
+  return standard.subCategories.map((sub) => {
+    const controls = sub.controlIds
+      .map((id) => standard.byId.get(id))
+      .filter((c): c is Control => c !== undefined);
+    return {
+      sub,
+      stageShort: standard.stages.find((s) => s.id === sub.stageId)?.shortName ?? sub.stageId,
+      byLevel: {
+        1: controls.filter((c) => c.level === 1),
+        2: controls.filter((c) => c.level === 2),
+        3: controls.filter((c) => c.level === 3),
+      },
+      total: controls.length,
+      score: scoreControls(controls, layer),
+    };
+  });
+}
+
+/** How many controls each value of a multi-value field covers. */
+export function mappingCounts(standard: Standard, field: "cicd" | "ssdf" | "nist80053"): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const c of standard.controls) {
+    for (const v of c[field]) counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Controls grouped by source_version, for the history view. */
+export function versionRows(standard: Standard): {
+  version: string;
+  byStage: Map<string, number>;
+  total: number;
+}[] {
+  const versions = new Map<string, Map<string, number>>();
+  for (const c of standard.controls) {
+    const v = c.sourceVersion || "unknown";
+    if (!versions.has(v)) versions.set(v, new Map());
+    const byStage = versions.get(v) as Map<string, number>;
+    byStage.set(c.stageId, (byStage.get(c.stageId) ?? 0) + 1);
+  }
+  return [...versions.entries()]
+    .map(([version, byStage]) => ({
+      version,
+      byStage,
+      total: [...byStage.values()].reduce((a, b) => a + b, 0),
+    }))
+    .sort((a, b) => Number(a.version) - Number(b.version));
+}
