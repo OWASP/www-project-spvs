@@ -21,6 +21,15 @@ export class XlsxError extends Error {
   }
 }
 
+/**
+ * Excel's real ceiling is column XFD (16384, 1-indexed). A cell reference
+ * claiming more is not something any spreadsheet application could have
+ * produced -- reject it before it is used to pad `row` out to that index,
+ * which would otherwise try to grow an array by however large a number an
+ * attacker cares to spell out in uppercase letters.
+ */
+const MAX_COLUMN_INDEX = 16383;
+
 export interface SheetTable {
   sheetName: string;
   /** Header row, trimmed. */
@@ -128,6 +137,9 @@ export async function readSheet(data: ArrayBuffer, sheetName: string): Promise<S
       const cell = cells[c] as Element;
       const ref = cell.getAttribute("r") ?? "";
       const col = ref ? columnIndexFromRef(ref) : row.length;
+      if (col < 0 || col > MAX_COLUMN_INDEX) {
+        throw new XlsxError(`sheet "${sheetName}" has a cell reference "${ref}" with an out-of-range column`);
+      }
       const type = cell.getAttribute("t");
 
       let value = "";

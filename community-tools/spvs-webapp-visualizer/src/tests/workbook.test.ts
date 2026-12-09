@@ -68,6 +68,16 @@ describe("reading the real audit workbook", () => {
     await expect(readSheet(notZip as ArrayBuffer, "Controls")).rejects.toThrow(XlsxError);
     await expect(readSheet(notZip as ArrayBuffer, "Controls")).rejects.toThrow(/not a readable \.xlsx/);
   });
+
+  it("rejects a cell reference whose column is beyond Excel's own limit", async () => {
+    const { buildRawSheetWorkbook } = await import("./helpers/build-workbook");
+    // 20 leading column letters: columnIndexFromRef returns ~8e26, far past
+    // both Excel's real ceiling (column XFD, 16384) and Array's max length.
+    // Padding `row` out to that index is what used to hang the tab.
+    const data = buildRawSheetWorkbook(`<row r="1"><c r="AAAAAAAAAAAAAAAAAAAA1"><v>x</v></c></row>`);
+    await expect(readSheet(data, "Controls")).rejects.toThrow(XlsxError);
+    await expect(readSheet(data, "Controls")).rejects.toThrow(/out-of-range column/);
+  });
 });
 
 describe("importWorkbook", () => {
