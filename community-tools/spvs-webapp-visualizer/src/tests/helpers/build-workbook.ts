@@ -90,6 +90,38 @@ function zip(parts: Part[]): ArrayBuffer {
   return out.buffer;
 }
 
+/**
+ * Build a minimal workbook with one hand-written sheet XML, for tests that
+ * need to control a cell's raw `r` reference directly (buildWorkbook always
+ * computes it from the column loop, so it cannot express a malformed one).
+ */
+export function buildRawSheetWorkbook(sheetInnerXml: string): ArrayBuffer {
+  const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
+  return zip([
+    {
+      name: "xl/workbook.xml",
+      bytes: enc(
+        `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+          `<sheets><sheet name="Controls" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      ),
+    },
+    {
+      name: "xl/_rels/workbook.xml.rels",
+      bytes: enc(
+        `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+          `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      ),
+    },
+    {
+      name: "xl/worksheets/sheet1.xml",
+      bytes: enc(
+        `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+          `<sheetData>${sheetInnerXml}</sheetData></worksheet>`,
+      ),
+    },
+  ]);
+}
+
 const xmlEscape = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
