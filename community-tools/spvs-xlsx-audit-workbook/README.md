@@ -118,6 +118,8 @@ SPVS_2.0_Audit_Workbook.xlsx   # the deliverable -- open this directly
 src/
   generate_workbook.py
   requirements.txt
+tests/
+  test_generate_workbook.py
 README.md
 ```
 
@@ -131,6 +133,17 @@ lost on the next regeneration:
 cd community-tools/spvs-xlsx-audit-workbook
 pip install -r src/requirements.txt
 python3 src/generate_workbook.py
+```
+
+### Tests
+
+Smoke tests cover the generator's output shape and, specifically, that
+the Controls sheet never carries a live formula -- the invariant the
+spreadsheet-formula-injection mitigation depends on. Run them after any
+change to `generate_workbook.py`:
+
+```bash
+python3 -m unittest discover -s tests
 ```
 
 This reads `../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv` (relative to
