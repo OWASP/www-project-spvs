@@ -18,7 +18,9 @@ This is a security review of the spvs-webapp-visualizer tool, completed 2026-12-
 
 Repo license: CC BY SA 4.0 (Creative Commons Attribution ShareAlike 4.0 International), declared in the repository's LICENSE.md and in this tool's package.json.
 
-Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support criteria: a dependency is current if it has at least one commit and at least one published release within the 3 months before the review date, meaning between 2026-09-09 and 2026-12-09. 149 dependencies were inventoried from community-tools/spvs-webapp-visualizer/src/package-lock.json, direct and transitive. 76 meet both currency requirements. 73 do not meet the release requirement; each is noted individually below and accepted as an exception rather than replaced, for the reasons given in its row. All licenses found are MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, BlueOak-1.0.0, or MPL-2.0 (lightningcss only). All are compatible with the repo license for unmodified use as upstream dependencies; none are GPL, AGPL, LGPL, or SSPL, and none are unlicensed or of unknown license. npm audit reports 0 known vulnerabilities across the full dependency tree, both including and excluding dev dependencies.
+Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support criteria: a dependency is current if it has at least one commit and at least one published release within the 3 months before the review date, meaning between 2026-09-09 and 2026-12-09. 141 dependencies are inventoried from community-tools/spvs-webapp-visualizer/src/package-lock.json, direct and transitive. 76 meet both currency requirements. 65 do not meet the release requirement; each is noted individually below and accepted as an exception rather than replaced, for the reasons given in its row. All licenses found are MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, BlueOak-1.0.0, or MPL-2.0 (lightningcss only). All are compatible with the repo license for unmodified use as upstream dependencies; none are GPL, AGPL, LGPL, or SSPL, and none are unlicensed or of unknown license. npm audit reports 0 known vulnerabilities across the full dependency tree, both including and excluding dev dependencies.
+
+Addendum, 2026-12-09, same day: the Sankey view was removed from the tool as a product decision, along with eight other views. @plotly/d3-sankey and its bundled d3-array, d3-path, d3-shape, and internmap versions, plus @types/d3-sankey and its bundled @types/d3-path and @types/d3-shape versions, were the only consumers of that view and are removed from the dependency tree entirely as a result. The counts above and the table below reflect that removal; the accepted exception for that dependency in the original review no longer applies, since the dependency is gone rather than kept.
 
 | Name | Version | Release date | License | Compatible | Notes |
 |---|---|---|---|---|---|
@@ -30,7 +32,6 @@ Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support
 | @jridgewell/trace-mapping | 0.3.31 | 2025-09-10 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | @oxc-project/types | 0.161.0 | 2026-11-30 | MIT | yes |  |
 | @playwright/test | 1.65.2 | 2026-12-01 | Apache-2.0 | yes |  |
-| @plotly/d3-sankey | 0.12.3 | 2026-06-08 | BSD-3-Clause | yes | direct dependency, replaced abandoned d3-sankey (last commit 2019); no commit or release in 3 months but is the actively maintained fork with an identical API; compared against visx/sankey and d3-sankey-diagram, neither is both current and API-compatible without a rewrite; accepted as an exception, see Security Notes |
 | @rolldown/binding-android-arm-eabi | 1.4.0 | 2026-12-02 | MIT | yes |  |
 | @rolldown/binding-android-arm64 | 1.4.0 | 2026-12-02 | MIT | yes |  |
 | @rolldown/binding-darwin-arm64 | 1.4.0 | 2026-12-02 | MIT | yes |  |
@@ -56,10 +57,7 @@ Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support
 | @types/d3-force | 3.0.10 | 2024-06-17 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | @types/d3-hierarchy | 3.1.7 | 2024-03-18 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | @types/d3-path | 3.1.1 | 2025-02-04 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
-| @types/d3-path | 1.0.11 | 2023-11-07 | MIT | yes | type-only, bundled by @types/d3-sankey; no runtime presence |
-| @types/d3-sankey | 0.12.5 | 2025-11-16 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | @types/d3-scale | 4.0.9 | 2025-02-05 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
-| @types/d3-shape | 1.3.12 | 2023-11-21 | MIT | yes | type-only, bundled by @types/d3-sankey; no runtime presence |
 | @types/d3-shape | 3.2.0 | 2026-08-21 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | @types/d3-time | 3.0.4 | 2024-11-25 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | @types/deep-eql | 4.0.2 | 2023-11-07 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
@@ -76,7 +74,6 @@ Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support
 | chai | 6.3.0 | 2026-09-30 | MIT | yes |  |
 | chokidar | 4.0.3 | 2024-12-18 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | clsx | 2.1.1 | 2024-04-23 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
-| d3-array | 2.12.1 | 2021-03-24 | BSD-3-Clause | yes | bundled by @plotly/d3-sankey; no release in 3 months; tiny stable geometry utility, no untrusted-input parsing; accepted as part of the d3-sankey exception |
 | d3-array | 3.2.5 | 2026-11-03 | ISC | yes |  |
 | d3-color | 3.1.1 | 2026-11-03 | ISC | yes |  |
 | d3-dispatch | 3.0.2 | 2026-11-03 | ISC | yes |  |
@@ -84,11 +81,9 @@ Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support
 | d3-format | 3.1.3 | 2026-11-03 | ISC | yes |  |
 | d3-hierarchy | 3.1.3 | 2026-11-03 | ISC | yes |  |
 | d3-interpolate | 3.0.2 | 2026-11-03 | ISC | yes |  |
-| d3-path | 1.0.9 | 2019-11-16 | BSD-3-Clause | yes | bundled by @plotly/d3-sankey; no release in 3 months; accepted as part of the d3-sankey exception |
 | d3-path | 3.1.1 | 2026-11-03 | ISC | yes |  |
 | d3-quadtree | 3.0.2 | 2026-11-03 | ISC | yes |  |
 | d3-scale | 4.0.3 | 2026-11-03 | ISC | yes |  |
-| d3-shape | 1.3.7 | 2019-11-16 | BSD-3-Clause | yes | bundled by @plotly/d3-sankey; no release in 3 months; accepted as part of the d3-sankey exception |
 | d3-shape | 3.2.1 | 2026-11-03 | ISC | yes |  |
 | d3-time | 3.1.1 | 2026-11-03 | ISC | yes |  |
 | d3-time-format | 4.1.1 | 2026-11-03 | ISC | yes |  |
@@ -106,7 +101,6 @@ Data collected 2026-12-09 from the npm registry and the GitHub REST API. Support
 | fdir | 6.5.0 | 2025-08-14 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | fsevents | 2.3.3 | 2023-08-21 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | html-encoding-sniffer | 7.0.0 | 2026-09-21 | MIT | yes |  |
-| internmap | 1.0.1 | 2021-03-10 | ISC | yes | bundled by @plotly/d3-sankey; no release in 3 months; accepted as part of the d3-sankey exception |
 | internmap | 2.0.3 | 2021-09-20 | ISC | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | is-alphabetical | 2.0.1 | 2021-11-04 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
 | is-alphanumerical | 2.0.1 | 2021-11-04 | MIT | yes | no release in the last 3 months; stable small utility pulled in transitively, no direct control, no known advisories |
@@ -187,7 +181,7 @@ Findings and fixes
 - Medium. Plain object lookup let a Status cell of "__proto__" bypass unknown status detection, src/app/layers/workbook.ts. The lookup read the mapping object's own prototype instead of undefined, so an object was stored as a control's status instead of the value being reported as unrecognised. Fixed with an explicit own property check. Same class of issue as CWE-1321. OWASP reference: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
 - Medium. localStorage status values were not validated against the known Status set, src/app/layers/store.svelte.ts. A tampered or hand edited localStorage entry could set an arbitrary string as a control's status, including "__proto__". A type guard for exactly this check, isStatus(), already existed in the codebase but was never used here. Wired it in. OWASP reference: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
 - Low. Malformed ZIP central directory entries could throw an unhandled, generic error instead of the tool's own error type, src/app/data/zip.ts. A truncated or crafted archive with an out of range name length threw a raw error that skipped the importer's normal "not a readable .xlsx" handling. Fixed by validating entry name, extra, and comment lengths against the buffer before reading. OWASP reference: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
-- Medium, dependency. d3-sankey, the original Sankey layout library, had no commit since 2019. Replaced with the actively maintained @plotly/d3-sankey fork, same API, confirmed with a pixel identical rendering before and after the swap. OWASP reference: https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/
+- Medium, dependency. d3-sankey, the original Sankey layout library, had no commit since 2019. Replaced with the actively maintained @plotly/d3-sankey fork, same API, confirmed with a pixel identical rendering before and after the swap. Superseded the same day: the Sankey view itself was removed as a product decision, so @plotly/d3-sankey is no longer a dependency at all. OWASP reference: https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/
 
 Each fix above has a unit test and its own commit on the review branch; none change the tool's public behavior for any input that was previously well formed.
 
@@ -206,8 +200,7 @@ Assumptions and constraints
 
 Accepted risks and unfixed items
 
-- @plotly/d3-sankey and the old d3-array, d3-path, d3-shape, and internmap versions it bundles have had no commit or release in the last 3 months. It remains the best available replacement for the abandoned original d3-sankey; no current, API compatible alternative exists (visx/sankey and d3-sankey-diagram were both considered and rejected, see the Dependencies table). Risk is low: a narrow layout math library that never parses untrusted input directly.
-- 72 further transitive dependencies have had no release in the last 3 months (see the Dependencies table for each). All are small, stable utility libraries pulled in by direct dependencies such as vite, vitest, svelte-check, playwright, and jsdom, not controllable without replacing those tools outright, and none carry a known vulnerability per npm audit. Risk is low.
+- 65 transitive dependencies have had no release in the last 3 months (see the Dependencies table for each). All are small, stable utility libraries pulled in by direct dependencies such as vite, vitest, svelte-check, playwright, and jsdom, not controllable without replacing those tools outright, and none carry a known vulnerability per npm audit. Risk is low.
 - typescript is held at 6.0.3 rather than the latest 7.0.2, because svelte-check 4.7.9, itself the latest version, requires typescript ^5 or ^6. Revisit when svelte-check adds 7.x support.
 - No automated SAST tool ran cleanly in the environment used for this review. semgrep's engine crashed on every input tried, including a trivial one line file, independent of file size or content, which points to an environment limitation rather than a code issue. eslint-plugin-security was used in its place, and every warning it produced was reviewed by hand; two led to the findings above, the rest were confirmed as false positives (array index access, or object key access gated by a fixed allow list or already null prototype).
 - No lint configuration (ESLint or Prettier) exists for this project beyond TypeScript's own strict mode and svelte-check. Adding one is a larger, separate change with its own version and configuration decisions, left for a future change.
@@ -218,4 +211,4 @@ Maintenance
 - Dependency currency and vulnerabilities: from the same directory, npm audit and npm outdated. Cross check anything flagged against the OSV database and the GitHub Advisory Database.
 - Secrets: detect-secrets scan community-tools/spvs-webapp-visualizer --all-files --exclude-files node_modules, and trufflehog --regex --entropy=False --repo_path . file://<path to repo>, scoped to this tool's commits with --since_commit.
 - SAST: prefer semgrep (pip install semgrep) with the p/owasp-top-ten and language specific rulesets if it runs cleanly in the environment used. If it does not, eslint-plugin-security is a working fallback: install eslint, eslint-plugin-security, and @typescript-eslint/parser, then run eslint against src/app and src/build with the recommended security rules enabled.
-- When any dependency is updated, rerun the full baseline above, rerun npm audit, and recheck whether @plotly/d3-sankey or any transitive dependency flagged in the Dependencies table now has a current, API compatible replacement.
+- When any dependency is updated, rerun the full baseline above, rerun npm audit, and recheck whether any transitive dependency flagged in the Dependencies table now has a current, API compatible replacement.

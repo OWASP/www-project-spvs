@@ -84,39 +84,8 @@ export const VIEWS: ViewDef[] = [
     phase: 1,
   },
   {
-    id: "constellation",
-    n: 6,
-    title: "Constellation",
-    question: "Which controls share themes?",
-    interpret:
-      "The 24 content tags as circles sized by how many controls carry them, joined by edges weighted by shared controls, placed deterministically rather than by a force simulation so the same tag is always in the same spot. It is the one view about cross-cutting themes rather than stages or levels -- controls in different stages can share a theme (e.g. secrets handling), and nothing else here surfaces that. Circle size and edge thickness are counts, not colour-coded status; select a tag to read its actual control list rather than inferring it from the drawing.",
-    group: "explore",
-    phase: 5,
-  },
-
-  {
-    id: "sankey",
-    n: 7,
-    title: "Sankey",
-    question: "Which stages address which external risks or practices?",
-    interpret:
-      "Each stage's controls flow, as a ribbon sized by control count, toward whichever NIST 800-53, SSDF, or CI/CD Top 10 identifier they map to. It exists because SPVS is meant to compose with frameworks a team may already report against, so the question here is \"what else does complying with this also substantiate\" -- not your own status, which is why this view never recolours for a loaded workbook. Ribbon width is a count, not a weight; a control mapped to two targets is drawn, and counted, in both, so totals on the right exceed 291, and anything unmapped collects in its own node rather than vanishing.",
-    group: "map",
-    phase: 3,
-  },
-  {
-    id: "risk",
-    n: 8,
-    title: "Risk lens",
-    question: "What addresses this CI/CD risk, and how covered am I?",
-    interpret:
-      "The inverse of the Sankey's direction: pick one CI/CD Top 10 risk and see which controls the standard maps to it, by stage. It exists for a risk-first read (\"what's our exposure to this\"), which is how a security reviewer often starts, rather than the control-first framing most other views use. A mapping is the standard's own claim, not evidence of mitigation -- read every entry as \"the standard says this addresses it\", never as \"this is handled\" -- and the status glyph only appears once an assessment is loaded.",
-    group: "map",
-    phase: 3,
-  },
-  {
     id: "lookup",
-    n: 9,
+    n: 6,
     title: "Framework lookup",
     question: "I have this external ID - what does it correspond to here?",
     interpret:
@@ -127,7 +96,7 @@ export const VIEWS: ViewDef[] = [
 
   {
     id: "radar",
-    n: 10,
+    n: 7,
     title: "Gap radar",
     question: "Which stages are furthest from the target?",
     interpret:
@@ -136,18 +105,8 @@ export const VIEWS: ViewDef[] = [
     phase: 2,
   },
   {
-    id: "equaliser",
-    n: 11,
-    title: "Level equaliser",
-    question: "Am I building on gaps?",
-    interpret:
-      "Named after an audio equaliser on purpose: one bar per level, grouped into five per-stage columns. It exists to ask a question about order, not volume -- are you building L2 or L3 work on a complete L1 foundation, or on sand -- which none of the cumulative views (radar, target) can show, since they only total across levels rather than scoring each one on its own. Each bar counts only what that level introduces at that stage, never cumulative with the level below it; a stage flagged \"L1 gaps remain\" is a sequencing warning, not a volume one.",
-    group: "assess",
-    phase: 2,
-  },
-  {
     id: "matrix",
-    n: 12,
+    n: 8,
     title: "Matrix",
     question: "Record status across the whole standard, fast.",
     interpret:
@@ -157,7 +116,7 @@ export const VIEWS: ViewDef[] = [
   },
   {
     id: "diff",
-    n: 13,
+    n: 9,
     title: "Layer diff",
     question: "What changed between two assessments?",
     interpret:
@@ -165,60 +124,10 @@ export const VIEWS: ViewDef[] = [
     group: "assess",
     phase: 4,
   },
-  {
-    id: "teams",
-    n: 14,
-    title: "Team comparison",
-    question: "How do teams compare by stage?",
-    interpret:
-      "A plain table, one row per loaded or sample assessment, one column per stage plus an overall figure. It exists for a multi-team rollup, once more than one group has assessed against the same standard and someone needs them side by side -- a shape none of the single-assessment views (radar, target, matrix) are built for. Rows are deliberately not ranked or coloured by score; completion is always shown beside assessed coverage, so a team a third of the way through assessing doesn't read as one that's failing.",
-    group: "assess",
-    phase: 4,
-  },
-  {
-    id: "target",
-    n: 15,
-    title: "Current vs target",
-    question: "What is required but not met?",
-    interpret:
-      "A per-stage bar plus a table, both scoped to whichever target level is picked, combining planning and tracking in one view. With no workbook, the bar shows how much of each stage that target puts in scope -- a planning question; once one loads, the same bar switches to how much is actually met, and the table narrows to only what's outstanding -- a tracking question. The table shrinking as you assess more is the intended signal, not a bug.",
-    group: "assess",
-    phase: 4,
-  },
-  {
-    id: "roadmap",
-    n: 16,
-    title: "Roadmap",
-    question: "In what order should we close the gaps?",
-    interpret:
-      "The same outstanding-controls list as Current vs target, re-ordered into a fixed number of phases instead of shown flat. It exists to answer \"in what order should we close this\", which needed its own view because the ordering (level, then stage, then ID) is this tool's own opinion, not SPVS guidance -- worth noticing before treating the phase numbers as official. With no workbook loaded it plans the entire target scope from zero, a legitimate answer for a team that hasn't assessed yet.",
-    group: "assess",
-    phase: 4,
-  },
-  {
-    id: "peers",
-    n: 17,
-    title: "Peer overlay",
-    question: "How do we compare with peers?",
-    interpret:
-      "The team-comparison table again, pre-populated with five synthetic peer rows and, past five, a median. It exists because no real external benchmark for SPVS exists yet, so this illustrates what \"are we ahead or behind a plausible spread\" would look like, using data that's clearly fictional rather than leaving the comparison unbuilt. Every sample row is labelled in the table and in every export so it can't be mistaken for a real benchmark, and the median stays hidden below five peers so two or three synthetic rows can't be read as statistically meaningful.",
-    group: "assess",
-    phase: 4,
-  },
 
   {
-    id: "skilltree",
-    n: 18,
-    title: "Skill tree",
-    question: "How far through each area are we?",
-    interpret:
-      "Named and styled after a game's skill tree: each sub-category is a branch, each level a tier that fills in as its controls are met. It exists to make partial progress feel legible rather than binary, the way a game shows \"60% to the next tier\" instead of locked or unlocked -- aimed at a team tracking progress over time, not a one-off audit. Nothing is actually locked and no tier depends on another; the standard itself defines no ordering between controls, so this view deliberately does not invent dependency lines it would then have to defend.",
-    group: "learn",
-    phase: 5,
-  },
-  {
     id: "history",
-    n: 19,
+    n: 10,
     title: "Version history",
     question: "What changed between SPVS versions?",
     interpret:
@@ -228,7 +137,7 @@ export const VIEWS: ViewDef[] = [
   },
   {
     id: "replay",
-    n: 20,
+    n: 11,
     title: "Attack replay",
     question: "How does an attack unfold, and what would stop it?",
     interpret:

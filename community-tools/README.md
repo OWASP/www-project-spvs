@@ -65,7 +65,7 @@ one out and have it keep working.
 
 | Tool | Shape | What it does |
 |---|---|---|
-| [`spvs-webapp-visualizer/`](spvs-webapp-visualizer/) | Browser app | Twenty views over all 291 controls in one HTML file, from the shape of the standard to the gaps in your own pipeline and a plan to close them. Reads the audit workbook. |
+| [`spvs-webapp-visualizer/`](spvs-webapp-visualizer/) | Browser app | Eleven views over all 291 controls in one HTML file, from the shape of the standard to the gaps in your own pipeline. Reads the audit workbook. |
 
 ## The idea behind the set
 
