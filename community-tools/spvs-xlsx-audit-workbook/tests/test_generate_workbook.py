@@ -1,0 +1,122 @@
+"""Smoke tests for generate_workbook.py: current CLI/file-format behavior,
+plus a regression guard on the spreadsheet-formula-injection mitigation.
+
+Run from the tool root: python3 -m unittest discover -s tests
+"""
+
+from __future__ import annotations
+
+import csv
+import subprocess
+import sys
+import unittest
+import zipfile
+from pathlib import Path
+
+TOOL_ROOT = Path(__file__).parent.parent
+SRC = TOOL_ROOT / "src"
+sys.path.insert(0, str(SRC))
+
+import generate_workbook as gw  # noqa: E402
+
+
+def _sheet_xml(xlsx_path: Path, sheet_filename: str) -> str:
+    with zipfile.ZipFile(xlsx_path) as zf:
+        return zf.read(f"xl/worksheets/{sheet_filename}").decode("utf-8")
+
+
+def _workbook_xml(xlsx_path: Path) -> str:
+    with zipfile.ZipFile(xlsx_path) as zf:
+        return zf.read("xl/workbook.xml").decode("utf-8")
+
+
+class BuildTests(unittest.TestCase):
+    def test_build_writes_all_controls_and_expected_sheets(self):
+        out = Path(self._tmp_dir()) / "out.xlsx"
+        total = gw.build(out)
+
+        self.assertEqual(total, 291)
+        self.assertTrue(out.exists())
+        self.assertTrue(zipfile.is_zipfile(out))
+
+        workbook_xml = _workbook_xml(out)
+        for sheet_name in ("Instructions", "Controls", "Dashboard"):
+            self.assertIn(f'name="{sheet_name}"', workbook_xml)
+
+    def test_demo_build_fills_audit_columns(self):
+        out = Path(self._tmp_dir()) / "demo.xlsx"
+        total = gw.build(out, demo=True)
+
+        self.assertEqual(total, 291)
+        controls_xml = _sheet_xml(out, "sheet2.xml")
+        # DEMO_CYCLE always starts with "Implemented" for the first data row.
+        self.assertIn("Implemented", controls_xml)
+
+    def test_controls_sheet_has_no_formulas(self):
+        """Regression guard: the Controls sheet is built entirely from CSV
+        and demo text via write_string/write_number. If a future change
+        reintroduces the generic write() for CSV-derived content, a cell
+        starting with '=', '+', '-' or '@' would be promoted to a live
+        formula -- classic spreadsheet/CSV injection. A live formula
+        anywhere on this sheet means that guarantee broke.
+        """
+        out = Path(self._tmp_dir()) / "formula_check.xlsx"
+        gw.build(out, demo=True)
+
+        controls_xml = _sheet_xml(out, "sheet2.xml")
+        self.assertNotIn("<f>", controls_xml)
+        self.assertNotIn("<f ", controls_xml)
+
+    def test_controls_headers_schema_snapshot(self):
+        self.assertEqual(
+            gw.CONTROLS_HEADERS,
+            [
+                "Req ID", "Requirement Name", "Requirement", "Stage", "Sub-Category",
+                "Maturity Level", "Tags", "NIST 800-53", "NIST SSDF", "OWASP CI/CD Top 10",
+                "Category ID", "Sub-Category ID", "Source Version", "Source Req ID",
+                "Status", "Owner", "Evidence / Link", "Notes", "Last Reviewed",
+            ],
+        )
+
+    def test_load_controls_raises_on_missing_level_marker(self):
+        tmp_csv = Path(self._tmp_dir()) / "bad.csv"
+        fieldnames = [col for _, col, _, _ in gw.CONTROL_COLUMNS if col is not None]
+        fieldnames += ["level 1", "level 2", "level 3"]
+        with tmp_csv.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            row = {name: "x" for name in fieldnames}
+            row["req_id"] = "SPVS-TEST-1"
+            row["level 1"] = row["level 2"] = row["level 3"] = ""
+            writer.writerow(row)
+
+        original_source = gw.SOURCE_CSV
+        gw.SOURCE_CSV = tmp_csv
+        try:
+            with self.assertRaises(ValueError):
+                gw._load_controls()
+        finally:
+            gw.SOURCE_CSV = original_source
+
+    def _tmp_dir(self) -> str:
+        import tempfile
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d, ignore_errors=True))
+        return d
+
+
+class CliTests(unittest.TestCase):
+    def test_help_exits_zero_and_documents_demo_flag(self):
+        result = subprocess.run(
+            [sys.executable, "src/generate_workbook.py", "--help"],
+            cwd=TOOL_ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--demo", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
