@@ -142,7 +142,10 @@ export async function importWorkbook(
 
     const rawStatus = cell(row, statusCol);
     const key = rawStatus.toLowerCase();
-    const status = STATUS_MAP[key];
+    // A plain object literal's "__proto__" is its own prototype, not
+    // undefined, so a Status cell of literally "__proto__" would otherwise
+    // read back an object instead of falling into the unknown-status path.
+    const status = Object.prototype.hasOwnProperty.call(STATUS_MAP, key) ? STATUS_MAP[key] : undefined;
     if (status === undefined) {
       unknownStatusCounts.set(rawStatus, (unknownStatusCounts.get(rawStatus) ?? 0) + 1);
       continue;

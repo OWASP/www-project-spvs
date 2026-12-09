@@ -158,6 +158,14 @@ describe("importWorkbook", () => {
     ]);
   });
 
+  it("treats a Status cell of \"__proto__\" as unrecognised, not as a lookup into Object.prototype", async () => {
+    const { buildWorkbook } = await import("./helpers/build-workbook");
+    const data = await buildWorkbook([["V1.1.1", "__proto__"]]);
+    const { layer, unknownStatuses } = await importWorkbook(data, standard);
+    expect(unknownStatuses).toEqual([{ value: "__proto__", count: 1 }]);
+    expect(layer.entries["V1.1.1"]).toBeUndefined();
+  });
+
   it("keeps only http and https evidence links", async () => {
     const { buildWorkbook } = await import("./helpers/build-workbook");
     const data = await buildWorkbook([
