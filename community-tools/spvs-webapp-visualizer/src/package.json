@@ -16,12 +16,10 @@
   "comments": {
     "versions": "Every version is exact, never a range -- see ../DEVELOPMENT.md. A range would let an upstream release change what this app does with no change here, and the committed dist/ would then no longer match the committed source.",
     "typescript": "Held at 6.0.3, not 7.x: svelte-check 4.7.9 declares a peer range of ^5 || ^6. Raise both together when svelte-check supports 7.",
-    "runtime-deps": "Only svelte and six d3-* sub-packages ship to the browser. d3 is used for layout MATHS ONLY -- Svelte owns the DOM -- so d3-selection is deliberately absent and there is no second DOM owner to fight with.",
-    "d3-sankey-fork": "@plotly/d3-sankey, not d3/d3-sankey: upstream's last commit was 2019, this fork is actively maintained and API-identical (same sankey()/sankeyLinkHorizontal() exports), see app/plotly-d3-sankey.d.ts for the type shim.",
+    "runtime-deps": "Only svelte and five d3-* sub-packages ship to the browser. d3 is used for layout MATHS ONLY -- Svelte owns the DOM -- so d3-selection is deliberately absent and there is no second DOM owner to fight with.",
     "build": "`npm run build` emits spvs-visualizer.html, one self-contained file that opens by double-click. dist/ is scaffolding and is deleted by the bundling step."
   },
   "dependencies": {
-    "@plotly/d3-sankey": "0.12.3",
     "d3-array": "3.2.5",
     "d3-force": "3.0.1",
     "d3-hierarchy": "3.1.3",
@@ -35,7 +33,6 @@
     "@types/d3-array": "3.2.2",
     "@types/d3-force": "3.0.10",
     "@types/d3-hierarchy": "3.1.7",
-    "@types/d3-sankey": "0.12.5",
     "@types/d3-scale": "4.0.9",
     "@types/d3-shape": "3.2.0",
     "@types/node": "26.6.11",

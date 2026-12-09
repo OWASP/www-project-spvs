@@ -90,44 +90,6 @@ export function scoreSubCategory(standard: Standard, subId: string, layer: Layer
   return scoreControls(standard.controls.filter((c) => c.subId === subId), layer);
 }
 
-/**
- * Band scores per stage, for the level equaliser.
- *
- * Flags a stage where a higher band outscores a lower one, which means
- * work is being done on L2/L3 while L1 gaps remain.
- */
-export interface BandRow {
-  stageId: string;
-  shortName: string;
-  bands: { level: Level; score: Score }[];
-  /** True when a higher band beats a lower one. */
-  inverted: boolean;
-}
-
-export function bandsByStage(standard: Standard, layer: Layer | null): BandRow[] {
-  return standard.stages.map((stage) => {
-    const bands = ([1, 2, 3] as Level[]).map((level) => ({
-      level,
-      score: scoreControls(
-        standard.controls.filter((c) => c.stageId === stage.id && c.level === level),
-        layer,
-      ),
-    }));
-
-    let inverted = false;
-    for (let i = 1; i < bands.length; i++) {
-      const lower = bands[i - 1]?.score.completion;
-      const higher = bands[i]?.score.completion;
-      // Only comparable when both bands have applicable controls.
-      if (lower !== null && lower !== undefined && higher !== null && higher !== undefined && higher > lower) {
-        inverted = true;
-      }
-    }
-
-    return { stageId: stage.id, shortName: stage.shortName, bands, inverted };
-  });
-}
-
 /** "62%" or "N/A". Never 0% or 100% for an empty set. */
 export function formatPercent(value: number | null): string {
   if (value === null) return "N/A";

@@ -110,8 +110,8 @@ describe("splitMulti", () => {
     expect(splitMulti("a; b ;;c")).toEqual(["a", "b", "c"]);
   });
   it("de-duplicates, preserving first-seen order", () => {
-    // A repeated mapping would otherwise double-count a control in a
-    // Sankey ribbon.
+    // A repeated mapping would otherwise double-count a control in any
+    // view that sums by mapped value.
     expect(splitMulti("b; a; b")).toEqual(["b", "a"]);
   });
   it("returns an empty list for blank or missing input", () => {

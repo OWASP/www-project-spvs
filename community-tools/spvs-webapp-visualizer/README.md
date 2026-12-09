@@ -5,11 +5,11 @@
 **Part of:** the [SPVS community tools](../) set
 
 An interactive visualizer for the OWASP Secure Pipeline Verification
-Standard 2.0. Twenty views over one data model: explore the shape of the
-standard, assess a team against it, trace controls to NIST and the OWASP
-CI/CD Top 10, and plan how to close the gaps.
+Standard 2.0. Eleven views over one data model: explore the shape of the
+standard, assess a team against it, and trace controls to NIST and the
+OWASP CI/CD Top 10.
 
-> **Status: all 20 views render real data.** Every view works from the
+> **Status: all 11 views render real data.** Every view works from the
 > bundled standard with nothing loaded, and an uploaded workbook overlays
 > onto all of them. Depth varies — see [What each view does](#what-each-view-does).
 
@@ -33,7 +33,7 @@ and **Delete my data** removes it.
 ## Uploading an audit workbook
 
 Upload a filled-in workbook and every view recolours in place. Nothing
-else about the page changes — the same twenty views, now answering "where
+else about the page changes — the same eleven views, now answering "where
 are we" instead of "what is there".
 
 ![Periodic table with an assessment loaded, every control coloured by status](screenshots/periodic-table.png)
@@ -128,32 +128,23 @@ no empty state anywhere. Uploading a workbook recolours them.
 | 3 | Subway map | 48 stops sized by control count | completion ring per stop |
 | 4 | Periodic table | every control as a tile | tiles by status |
 | 5 | Density heatmap | 48 x 3 counts, sortable | adds a completion column |
-| 6 | Constellation | 24 tags, co-occurrence edges | — |
-| 7 | Sankey | stages to CI/CD Top 10, SSDF or 800-53 family | — |
-| 8 | Risk lens | controls mapped to each CI/CD risk | status per mapped control |
-| 9 | Framework lookup | external ID to SPVS controls, both ways | — |
-| 10 | Gap radar | share of each stage each level covers | completion per stage |
-| 11 | Level equaliser | controls per band | band scores, flags L1 gaps |
-| 12 | Matrix | all 291 by stage and sub-category | coloured by status |
-| 13 | Scope diff | what changes between target levels | — |
-| 14 | Team comparison | prompts for an upload | one row per assessment |
-| 15 | Current vs target | what each target commits you to | what is not met |
-| 16 | Roadmap | plans the whole scope from zero | plans only the gaps |
-| 17 | Peer overlay | 5 sample peers + median | your row against the median |
-| 18 | Skill tree | sub-category branches, L1-L3 tiers | tiers fill as controls are met |
-| 19 | Version history | controls by source version, renumbering table | — |
-| 20 | Attack replay | 3 draft scenarios, step by step | which cited controls you meet |
+| 6 | Framework lookup | external ID to SPVS controls, both ways | — |
+| 7 | Gap radar | share of each stage each level covers | completion per stage |
+| 8 | Matrix | all 291 by stage and sub-category | coloured by status |
+| 9 | Scope diff | what changes between target levels | — |
+| 10 | Version history | controls by source version, renumbering table | — |
+| 11 | Attack replay | 3 draft scenarios, step by step | which cited controls you meet |
 
-Views 6, 7, 9, 13 and 19 describe the standard itself, so an assessment
-does not change them.
+Views 6, 9 and 10 describe the standard itself, so an assessment does not
+change them.
 
-**10. Gap radar** — which stages are furthest from the target, at each of
+**7. Gap radar** — which stages are furthest from the target, at each of
 the three cumulative target levels. The chart and the table carry the same
 numbers, so the view is readable either way.
 
 ![Gap radar: completion by stage at each target level](screenshots/gap-radar.png)
 
-**20. Attack replay** — an attack walked step by step, each step naming
+**11. Attack replay** — an attack walked step by step, each step naming
 the controls that would prevent, detect or limit it. The scenarios are
 this tool's own illustrations, not SPVS content, and say so on screen;
 the build fails if one cites a control ID that does not exist.
@@ -182,7 +173,7 @@ Dependency versions are **exact, never ranges**. A range would let an
 upstream release change what the app does with no change here, and the
 committed HTML would then no longer match the committed source.
 
-Runtime dependencies are Svelte and six `d3-*` sub-packages. D3 does
+Runtime dependencies are Svelte and five `d3-*` sub-packages. D3 does
 layout **maths only** — Svelte owns the DOM — so `d3-selection` is
 deliberately absent and there is no second DOM owner to fight with.
 
@@ -235,7 +226,7 @@ Two parsing rules worth knowing:
 |---|---|---|
 | 0 | Parser, types, fixtures, tokens, shell, routing | **done** |
 | 1 | Workbook upload, layers, scoring | **done** |
-| 2 | All 20 views rendering real data | **done** |
+| 2 | All 11 views rendering real data | **done** |
 | 3 | Global filters, shared detail panel, in-place editing | next |
 | 4 | SVG/PNG export, keyboard navigation, accessibility audit | |
 

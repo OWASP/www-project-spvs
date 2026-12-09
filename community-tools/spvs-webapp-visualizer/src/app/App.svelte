@@ -16,17 +16,10 @@
   import Subway from "./views/Subway.svelte";
   import PeriodicTable from "./views/PeriodicTable.svelte";
   import Heatmap from "./views/Heatmap.svelte";
-  import Constellation from "./views/Constellation.svelte";
-  import Sankey from "./views/Sankey.svelte";
-  import RiskLens from "./views/RiskLens.svelte";
   import FrameworkLookup from "./views/FrameworkLookup.svelte";
   import Radar from "./views/Radar.svelte";
-  import Equaliser from "./views/Equaliser.svelte";
   import Matrix from "./views/Matrix.svelte";
   import Compare from "./views/Compare.svelte";
-  import Target from "./views/Target.svelte";
-  import Roadmap from "./views/Roadmap.svelte";
-  import SkillTree from "./views/SkillTree.svelte";
   import VersionHistory from "./views/VersionHistory.svelte";
   import AttackReplay from "./views/AttackReplay.svelte";
 
@@ -175,19 +168,10 @@
       {:else if current.id === "subway"}<Subway />
       {:else if current.id === "table"}<PeriodicTable />
       {:else if current.id === "heatmap"}<Heatmap />
-      {:else if current.id === "constellation"}<Constellation />
-      {:else if current.id === "sankey"}<Sankey />
-      {:else if current.id === "risk"}<RiskLens />
       {:else if current.id === "lookup"}<FrameworkLookup />
       {:else if current.id === "radar"}<Radar />
-      {:else if current.id === "equaliser"}<Equaliser />
       {:else if current.id === "matrix"}<Matrix />
-      {:else if current.id === "diff"}<Compare mode="diff" />
-      {:else if current.id === "teams"}<Compare mode="teams" />
-      {:else if current.id === "target"}<Target />
-      {:else if current.id === "roadmap"}<Roadmap />
-      {:else if current.id === "peers"}<Compare mode="peers" />
-      {:else if current.id === "skilltree"}<SkillTree />
+      {:else if current.id === "diff"}<Compare />
       {:else if current.id === "history"}<VersionHistory />
       {:else if current.id === "replay"}<AttackReplay />
       {/if}
