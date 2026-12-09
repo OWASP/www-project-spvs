@@ -10,7 +10,7 @@
  * sent anywhere -- the page's CSP permits no network destination at all.
  */
 
-import type { Layer } from "./types";
+import { isStatus, type Layer } from "./types";
 
 const STORAGE_KEY = "spvs_viz_layer_v1";
 
@@ -100,7 +100,10 @@ function reviveLayer(value: unknown): Layer | null {
     if (!raw || typeof raw !== "object") continue;
     const e = raw as Record<string, unknown>;
     entries[id] = {
-      status: typeof e["status"] === "string" ? (e["status"] as Layer["entries"][string]["status"]) : "not_assessed",
+      // A string that merely isn't one of the known Status literals (e.g.
+      // "__proto__", or just stale data from an older version) must not
+      // reach scoring, which indexes STATUS_META and counts by status.
+      status: isStatus(e["status"]) ? e["status"] : "not_assessed",
       note: typeof e["note"] === "string" ? e["note"] : "",
       evidence: Array.isArray(e["evidence"]) ? e["evidence"].filter((x): x is string => typeof x === "string") : [],
       owner: typeof e["owner"] === "string" ? e["owner"] : "",
