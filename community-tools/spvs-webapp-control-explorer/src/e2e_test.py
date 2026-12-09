@@ -1,0 +1,396 @@
+"""End-to-end checks for spvs-webapp-control-explorer in real headless Chromium.
+
+Run from the tool root:
+
+    pip install playwright && playwright install chromium
+    python3 src/e2e_test.py
+
+Driven against the `file://` URL the tool is actually opened from, rather
+than a local server, so the Content-Security-Policy, localStorage under an
+opaque origin, and the relative `src/` asset paths are all exercised the
+way a user would hit them. Exits non-zero on any failure.
+
+There is no test framework here on purpose: the tool itself has no build
+step and no dependencies, and a single stdlib script keeps it that way.
+"""
+import json
+import pathlib
+import sys
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+URL = (ROOT / "spvs-control-explorer.html").as_uri()
+
+failures = []
+console_errors = []
+
+
+def check(name, condition, detail=""):
+    if condition:
+        print(f"  PASS  {name}")
+    else:
+        print(f"  FAIL  {name} {detail}")
+        failures.append(name)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page()
+    page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
+    page.goto(URL)
+    page.wait_for_selector("#controls-tbody tr")
+
+    print("\n== rendering ==")
+    rows = page.locator("#controls-tbody tr").count()
+    check("291 rows render", rows == 291, f"got {rows}")
+    check("results count text", "291 of 291" in page.inner_text("#results-count"))
+    check("hero stats populated", page.locator(".hero-stat").count() == 5)
+
+    print("\n== CSP: dynamic styling still works without 'unsafe-inline' ==")
+    page.click('.view-tab[data-view="dashboard"]')
+    page.wait_for_selector("#metric-overall .stat-big")
+    width = page.eval_on_selector(
+        "#metric-stage .bar-fill", "el => el.style.width")
+    check("bar width set via CSSOM", width not in (None, ""), f"got {width!r}")
+    seg = page.locator(".stacked-bar-segment").count()
+    check("stacked bar segments rendered", seg >= 1, f"got {seg}")
+    check("overall metric is numeric, not NaN",
+          "NaN" not in page.inner_text("#metric-overall"))
+    page.click('.view-tab[data-view="controls"]')
+
+    print("\n== inline status + persistence ==")
+    first_select = page.locator("#controls-tbody tr").first.locator("select.status-select")
+    first_select.select_option("implemented")
+    page.wait_for_timeout(120)
+    cls = page.locator("#controls-tbody tr").first.locator("select.status-select").get_attribute("class")
+    check("status select reflects new value", "implemented" in cls, cls)
+    stored = page.evaluate("() => localStorage.getItem('spvs_audit_v1')")
+    check("written to localStorage", stored and "implemented" in stored)
+
+    print("\n== bulk edit ==")
+    page.fill("#search-input", "branch protection")
+    page.wait_for_timeout(250)
+    shown = page.locator("#controls-tbody tr").count()
+    check("search narrows the table", 0 < shown < 291, f"got {shown}")
+    page.select_option("#bulk-status", "in_progress")
+    check("apply button names the count",
+          str(shown) in page.inner_text("#bulk-apply"), page.inner_text("#bulk-apply"))
+    page.on("dialog", lambda d: d.accept())
+    page.click("#bulk-apply")
+    page.wait_for_timeout(200)
+    applied = page.locator("#controls-tbody select.status-select.in_progress").count()
+    check("bulk apply hit every shown row", applied == shown, f"{applied} of {shown}")
+
+    page.fill("#search-input", "")
+    page.wait_for_timeout(250)
+
+    print("\n== deep links ==")
+    page.click("#clear-filters-btn")
+    page.click("#preset-level1")
+    page.wait_for_timeout(150)
+    url = page.url
+    check("filter state in querystring", "level=1" in url, url)
+    level_rows = page.locator("#controls-tbody tr").count()
+    check("Level 1 preset shows 85", level_rows == 85, f"got {level_rows}")
+
+    page.goto(URL + "#V3.7.17")
+    page.wait_for_timeout(300)
+    check("hash opens the drawer",
+          "open" in (page.get_attribute("#detail-drawer", "class") or ""))
+    check("drawer shows the right control",
+          page.inner_text("#detail-req-id").strip() == "V3.7.17",
+          page.inner_text("#detail-req-id"))
+
+    print("\n== accessibility ==")
+    check("drawer took focus",
+          page.evaluate("() => document.activeElement.id") == "detail-status",
+          page.evaluate("() => document.activeElement.id"))
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    check("escape closes drawer",
+          "open" not in (page.get_attribute("#detail-drawer", "class") or ""))
+    check("aria-sort set on sorted column",
+          page.get_attribute('th[data-sort-key="reqId"]', "aria-sort") == "ascending")
+    check("results count is a live region",
+          page.get_attribute("#results-count", "aria-live") == "polite")
+
+    print("\n== keyboard navigation ==")
+    page.goto(URL)
+    page.wait_for_selector("#controls-tbody tr")
+    page.keyboard.press("j")
+    page.wait_for_timeout(100)
+    focused = page.evaluate("() => document.activeElement.getAttribute('data-req-id')")
+    check("j focuses a row", focused is not None, f"got {focused}")
+    page.keyboard.press("j")
+    page.wait_for_timeout(100)
+    second = page.evaluate("() => document.activeElement.getAttribute('data-req-id')")
+    check("j moves down", second != focused, f"{focused} -> {second}")
+    page.keyboard.press("k")
+    page.wait_for_timeout(100)
+    check("k moves back up",
+          page.evaluate("() => document.activeElement.getAttribute('data-req-id')") == focused)
+    page.keyboard.press("3")
+    page.wait_for_timeout(150)
+    check("number key sets status",
+          page.evaluate(
+              "(id) => JSON.parse(localStorage.getItem('spvs_audit_v1'))[id].status",
+              focused) == "implemented")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(250)
+    check("enter opens the focused control",
+          "open" in (page.get_attribute("#detail-drawer", "class") or ""))
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    page.keyboard.press("/")
+    page.wait_for_timeout(100)
+    check("slash focuses search",
+          page.evaluate("() => document.activeElement.id") == "search-input")
+    page.keyboard.press("Escape")
+    page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press("?")
+    page.wait_for_timeout(150)
+    check("question mark opens shortcuts",
+          not page.locator("#shortcuts-dialog").is_hidden())
+    page.keyboard.press("Escape")
+
+    print("\n== density ==")
+    page.click("#density-toggle")
+    page.wait_for_timeout(100)
+    check("density attribute toggles",
+          page.evaluate("() => document.documentElement.getAttribute('data-density')") == "compact")
+    h_compact = page.locator("#controls-tbody tr").first.bounding_box()["height"]
+    page.click("#density-toggle")
+    page.wait_for_timeout(100)
+    h_comfort = page.locator("#controls-tbody tr").first.bounding_box()["height"]
+    check("compact rows are shorter", h_compact < h_comfort, f"{h_compact} vs {h_comfort}")
+
+    print("\n== import validation ==")
+    page.evaluate("() => localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+
+    # Hostile/malformed import: unknown status, wrong types.
+    bad = {
+        "schema_version": "1.0",
+        "audits": {
+            "V1.1.1": {"status": "<img src=x onerror=alert(1)>", "user_tags": "not-an-array",
+                       "notes": 42, "last_reviewed": "garbage"},
+            "V1.1.2": {"status": "needs_review"},
+        },
+    }
+    bad_path = pathlib.Path("/tmp/bad-import.json")
+    bad_path.write_text(json.dumps(bad))
+    page.set_input_files("#import-file", str(bad_path))
+    page.wait_for_timeout(400)
+    stored = page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")
+    check("unknown status rejected to default",
+          stored["V1.1.1"]["status"] == "not_started", stored["V1.1.1"]["status"])
+    check("non-array tags coerced", stored["V1.1.1"]["userTags"] == [])
+    check("non-string notes rejected", stored["V1.1.1"]["notes"] == "")
+    check("unparseable date rejected", stored["V1.1.1"]["lastReviewed"] is None)
+    page.click('.view-tab[data-view="dashboard"]')
+    page.wait_for_timeout(200)
+    check("dashboard stays numeric after hostile import",
+          "NaN" not in page.inner_text("#dashboard-view"))
+    page.click('.view-tab[data-view="controls"]')
+
+    print("\n== prototype pollution guard ==")
+    # A reqId key of "__proto__" in an import used to reassign the in-memory
+    # audit store's own prototype, via the inherited
+    # Object.prototype.__proto__ setter that fires on `clean[reqId] = ...`
+    # for a plain `{}` (confirmed with a standalone Node repro: the key
+    # vanishes from Object.keys/JSON.stringify entirely instead of being
+    # stored, because the assignment was consumed as a prototype swap
+    # rather than a data write). It must now land as an ordinary, inert
+    # entry -- unrecognized by every reqId lookup, same as any other
+    # leftover key that doesn't match a real control -- instead of
+    # disappearing silently.
+    page.evaluate("() => localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    proto_pollution = {
+        "schema_version": "1.0",
+        "audits": {
+            "__proto__": {"status": "implemented", "notes": "untrusted import key"},
+            "V1.1.2": {"status": "implemented"},
+        },
+    }
+    proto_path = pathlib.Path("/tmp/proto-pollution-import.json")
+    proto_path.write_text(json.dumps(proto_pollution))
+    page.set_input_files("#import-file", str(proto_path))
+    page.wait_for_timeout(400)
+    # Read the raw stored string rather than letting Playwright's own
+    # evaluate() marshal a JS object back to Python: that marshalling has
+    # the same "__proto__" footgun this fix closes, and silently drops the
+    # key itself, which would make this check pass either way.
+    raw_stored = page.evaluate("() => localStorage.getItem('spvs_audit_v1')")
+    stored = json.loads(raw_stored)
+    check("__proto__ import key is kept as ordinary stored data, not silently consumed",
+          "__proto__" in stored, raw_stored)
+    check("the legitimate control in the same import still applied",
+          stored["V1.1.2"]["status"] == "implemented", stored.get("V1.1.2"))
+    page.click('.view-tab[data-view="dashboard"]')
+    page.wait_for_timeout(200)
+    check("dashboard stays numeric after a __proto__ import key",
+          "NaN" not in page.inner_text("#dashboard-view"))
+    page.click('.view-tab[data-view="controls"]')
+
+    print("\n== CLI report import ==")
+    page.evaluate("() => localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    cli_report = {
+        "schema_version": "1.0",
+        "tool": {"name": "spvs-cli-level1-checker", "source": "cli"},
+        "summary": {"pass": 1, "fail": 1},
+        "results": [
+            {"req_id": "V3.7.17", "status": "pass", "evidence": "Branch protection OK.",
+             "checked_at": "2026-12-01T10:00:00+00:00"},
+            {"req_id": "V3.7.4", "status": "fail", "evidence": "Dependabot disabled."},
+            {"req_id": "V1.8.1", "status": "needs_review", "evidence": "3 admins."},
+            {"req_id": "V1.3.6", "status": "skipped", "evidence": "No --org supplied."},
+        ],
+        "not_automatable": [],
+    }
+    cli_path = pathlib.Path("/tmp/cli-report.json")
+    cli_path.write_text(json.dumps(cli_report))
+    page.set_input_files("#import-file", str(cli_path))
+    page.wait_for_timeout(400)
+    stored = page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")
+    check("pass -> implemented", stored["V3.7.17"]["status"] == "implemented")
+    check("fail -> not_started", stored["V3.7.4"]["status"] == "not_started")
+    check("needs_review -> in_progress", stored["V1.8.1"]["status"] == "in_progress")
+    check("skipped -> not_applicable", stored["V1.3.6"]["status"] == "not_applicable")
+    check("evidence carried into notes",
+          "[spvs-check] Branch protection OK." == stored["V3.7.17"]["notes"],
+          stored["V3.7.17"]["notes"])
+    check("checked_at carried as review date",
+          stored["V3.7.17"]["lastReviewed"] == "2026-12-01T10:00:00+00:00")
+
+    print("\n== evidence link scheme allowlist ==")
+    page.evaluate("""() => {
+        const a = JSON.parse(localStorage.getItem('spvs_audit_v1'));
+        a['V1.1.1'] = {status:'not_started', notes:'', owner:'',
+                       evidenceLink:'javascript:alert(1)', userTags:[], lastReviewed:null};
+        a['V1.1.2'] = {status:'not_started', notes:'', owner:'',
+                       evidenceLink:'https://example.com/doc', userTags:[], lastReviewed:null};
+        localStorage.setItem('spvs_audit_v1', JSON.stringify(a));
+    }""")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    page.goto(URL + "#V1.1.1")
+    page.wait_for_timeout(300)
+    check("javascript: URL is not linked",
+          page.locator("#detail-evidence-link").is_hidden(),
+          page.get_attribute("#detail-evidence-link", "href"))
+    page.goto(URL + "#V1.1.2")
+    page.wait_for_timeout(300)
+    href = page.get_attribute("#detail-evidence-link", "href")
+    check("https URL is linked", href == "https://example.com/doc", str(href))
+    check("external link has rel=noopener",
+          "noopener" in (page.get_attribute("#detail-evidence-link", "rel") or ""))
+
+    print("\n== compliance crosswalks ==")
+    page.goto(URL)
+    page.wait_for_selector("#controls-tbody tr")
+    counts = page.evaluate("""() => {
+        const c = window.SPVS_CONTROLS;
+        return {
+            total: c.length,
+            nist: c.filter(x => (x.nist80053 || []).length).length,
+            ssdf: c.filter(x => (x.nistSsdf || []).length).length,
+            cicd: c.filter(x => (x.owaspCicdTop10 || []).length).length,
+        };
+    }""")
+    check("every control carries the mapping keys", counts["total"] == 291)
+    check("NIST 800-53 mapped on all 291", counts["nist"] == 291, str(counts))
+    check("NIST SSDF mapped on 220", counts["ssdf"] == 220, str(counts))
+    check("OWASP CI/CD Top 10 mapped on 210", counts["cicd"] == 210, str(counts))
+
+    # Filtering by a framework ID is the point of carrying them.
+    page.evaluate("""() => {
+        document.querySelectorAll('#filter-owaspcicd input[type=checkbox]').forEach(b => {
+            if (b.id.endsWith('CICD_SEC_6') && !b.checked) { b.checked = true; b.dispatchEvent(new Event('change')); }
+        });
+    }""")
+    page.wait_for_timeout(250)
+    filtered = page.locator("#controls-tbody tr").count()
+    expected = page.evaluate(
+        "() => window.SPVS_CONTROLS.filter(c => (c.owaspCicdTop10||[]).includes('CICD-SEC-6')).length")
+    check("filtering by CICD-SEC-6 narrows the table", 0 < filtered < 291, f"got {filtered}")
+    check("filter count matches the dataset", filtered == expected, f"{filtered} vs {expected}")
+    page.click("#clear-filters-btn")
+    page.wait_for_timeout(200)
+
+    # Searching a framework ID should find the controls that map to it.
+    page.fill("#search-input", "SA-15")
+    page.wait_for_timeout(300)
+    found = page.locator("#controls-tbody tr").count()
+    check("searching a NIST ID finds mapped controls", found > 0, f"got {found}")
+    page.fill("#search-input", "")
+    page.wait_for_timeout(300)
+
+    page.goto(URL + "#V1.1.1")
+    page.wait_for_timeout(400)
+    mappings = page.inner_text("#detail-mappings")
+    check("drawer shows NIST 800-53", "NIST 800-53" in mappings and "SA-15" in mappings, mappings[:80])
+    # Compared case-insensitively: the labels are uppercased by CSS
+    # text-transform, which innerText reflects.
+    check("drawer shows all three crosswalks",
+          all(k in mappings.lower() for k in ("nist 800-53", "nist ssdf", "owasp ci/cd top 10")),
+          mappings[:120])
+    check("unmapped crosswalk says so rather than rendering blank",
+          "no published mapping" in mappings, mappings[:120])
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+
+    print("\n== export ==")
+    page.goto(URL)
+    page.wait_for_selector("#controls-tbody tr")
+    csv = page.evaluate("""() => {
+        // Exercise the CSV builder's formula guard directly.
+        const a = JSON.parse(localStorage.getItem('spvs_audit_v1') || '{}');
+        a['V1.1.1'] = {status:'implemented', notes:'=cmd|calc', owner:'me',
+                       evidenceLink:'', userTags:[], lastReviewed:null};
+        localStorage.setItem('spvs_audit_v1', JSON.stringify(a));
+        return true;
+    }""")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    with page.expect_download() as dl:
+        page.click("#export-btn")
+        page.click('[data-export="csv"]')
+    path = dl.value.path()
+    content = pathlib.Path(path).read_text()
+    check("CSV exported with header", content.startswith('"req_id"'))
+    check("CSV header carries the crosswalks",
+          all(h in content.splitlines()[0] for h in ("nist_800_53", "nist_ssdf", "owasp_cicd_top10")),
+          content.splitlines()[0][:160])
+    check("CSV rows carry mapping values", "SA-15" in content)
+    check("CSV neutralizes leading =", "\"'=cmd|calc\"" in content,
+          [l for l in content.splitlines() if "cmd" in l][:1])
+
+    with page.expect_download() as dl:
+        page.click("#export-btn")
+        page.click('[data-export="md"]')
+    md = pathlib.Path(dl.value.path()).read_text()
+    check("Markdown report has a summary table", "## Summary" in md and "| Req ID |" in md)
+    check("Markdown carries the crosswalk columns",
+          "NIST 800-53" in md and "OWASP CI/CD" in md)
+
+    with page.expect_download() as dl:
+        page.click("#export-btn")
+        page.click('[data-export="json"]')
+    payload = json.loads(pathlib.Path(dl.value.path()).read_text())
+    check("JSON export schema", payload["schema_version"] == "1.0" and len(payload["audits"]) == 291)
+
+    print("\n== console ==")
+    real = [e for e in console_errors if "favicon" not in e.lower()]
+    check("no console errors", not real, str(real[:3]))
+
+    browser.close()
+
+print("\n" + ("ALL PASSED" if not failures else f"{len(failures)} FAILED: {failures}"))
+sys.exit(1 if failures else 0)
