@@ -196,6 +196,47 @@ with sync_playwright() as p:
           "NaN" not in page.inner_text("#dashboard-view"))
     page.click('.view-tab[data-view="controls"]')
 
+    print("\n== prototype pollution guard ==")
+    # A reqId key of "__proto__" in an import used to reassign the in-memory
+    # audit store's own prototype, via the inherited
+    # Object.prototype.__proto__ setter that fires on `clean[reqId] = ...`
+    # for a plain `{}` (confirmed with a standalone Node repro: the key
+    # vanishes from Object.keys/JSON.stringify entirely instead of being
+    # stored, because the assignment was consumed as a prototype swap
+    # rather than a data write). It must now land as an ordinary, inert
+    # entry -- unrecognized by every reqId lookup, same as any other
+    # leftover key that doesn't match a real control -- instead of
+    # disappearing silently.
+    page.evaluate("() => localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    proto_pollution = {
+        "schema_version": "1.0",
+        "audits": {
+            "__proto__": {"status": "implemented", "notes": "untrusted import key"},
+            "V1.1.2": {"status": "implemented"},
+        },
+    }
+    proto_path = pathlib.Path("/tmp/proto-pollution-import.json")
+    proto_path.write_text(json.dumps(proto_pollution))
+    page.set_input_files("#import-file", str(proto_path))
+    page.wait_for_timeout(400)
+    # Read the raw stored string rather than letting Playwright's own
+    # evaluate() marshal a JS object back to Python: that marshalling has
+    # the same "__proto__" footgun this fix closes, and silently drops the
+    # key itself, which would make this check pass either way.
+    raw_stored = page.evaluate("() => localStorage.getItem('spvs_audit_v1')")
+    stored = json.loads(raw_stored)
+    check("__proto__ import key is kept as ordinary stored data, not silently consumed",
+          "__proto__" in stored, raw_stored)
+    check("the legitimate control in the same import still applied",
+          stored["V1.1.2"]["status"] == "implemented", stored.get("V1.1.2"))
+    page.click('.view-tab[data-view="dashboard"]')
+    page.wait_for_timeout(200)
+    check("dashboard stays numeric after a __proto__ import key",
+          "NaN" not in page.inner_text("#dashboard-view"))
+    page.click('.view-tab[data-view="controls"]')
+
     print("\n== CLI report import ==")
     page.evaluate("() => localStorage.clear()")
     page.reload()

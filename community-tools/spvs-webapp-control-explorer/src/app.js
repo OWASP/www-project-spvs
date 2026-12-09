@@ -163,12 +163,17 @@
   function loadAudits() {
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return {};
+      if (!raw) return Object.create(null);
       var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return {};
+      if (!parsed || typeof parsed !== "object") return Object.create(null);
       // Stored data gets the same validation as imported data: it may have
-      // been written by an older version, or hand-edited.
-      var clean = {};
+      // been written by an older version, or hand-edited. Built with no
+      // prototype so a reqId key of "__proto__" -- from a hand-edited
+      // localStorage value or a merged import, see mergeImported() -- lands
+      // as an inert own property instead of reaching the inherited
+      // Object.prototype.__proto__ setter and reassigning this object's
+      // prototype out from under it.
+      var clean = Object.create(null);
       Object.keys(parsed).forEach(function (reqId) {
         clean[reqId] = normalizeAuditRecord(parsed[reqId]);
       });
@@ -178,7 +183,7 @@
         "Saved audit data could not be read, so this session started empty. " +
         "Your previous export file, if you have one, is the way back."
       );
-      return {};
+      return Object.create(null);
     }
   }
 
