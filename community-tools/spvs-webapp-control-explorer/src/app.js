@@ -26,6 +26,7 @@
   var THEME_KEY = "spvs_theme";
   var DENSITY_KEY = "spvs_density";
   var ONBOARDED_KEY = "spvs_onboarded_v1";
+  var GROUPING_KEY = "spvs_grouping_v1";
   var SCHEMA_VERSION = "1.0";
   // Generous for a 291-control audit (a full export is ~100 KB) and small
   // enough that a mistaken file selection fails fast instead of hanging the
@@ -94,7 +95,17 @@
   var openPopoverGroup = null;
   var lastFocusedBeforeDrawer = null;
   var visibleRows = [];
+  // Rows actually present in the tbody right now, in DOM order -- a subset
+  // of visibleRows when grouping hides rows under a collapsed stage.
+  // Keyboard navigation (j/k) walks this, not visibleRows: a collapsed row
+  // isn't in the DOM to focus. Bulk edit intentionally keeps using
+  // visibleRows -- collapsing is a display concern, not a filter.
+  var displayedRows = [];
   var searchDebounce = null;
+  var groupingEnabled = true;
+  // Session-only: which stages are collapsed. Not persisted, same as
+  // openPopoverGroup -- a reload starts with every group open.
+  var collapsedStages = new Set();
 
   // ---------- validation ----------
   //
@@ -508,47 +519,103 @@
     return select;
   }
 
+  function buildRow(row) {
+    var c = row.control, a = row.audit;
+    var tagChips = c.tags.map(function (t) { return el("span", { class: "tag-chip", text: t }); });
+    var levelChip = el("span", { class: "level-chip level-" + c.level, text: String(c.level) });
+    // Level 1 and still Not Started is the combination worth spotting
+    // while scanning -- foundational and least done.
+    var reqIdChildren = [];
+    if (c.level === 1 && a.status === "not_started") {
+      reqIdChildren.push(el("span", { class: "risk-flag", "aria-label": "Level 1, not started", title: "Level 1, not started" }));
+    }
+    reqIdChildren.push(document.createTextNode(c.reqId));
+    var tr = el("tr", { tabindex: "-1", "data-req-id": c.reqId }, [
+      el("td", { class: "req-id-cell" }, reqIdChildren),
+      el("td", {}, [el("span", { class: "stage-badge", text: c.stage })]),
+      // Long text lives in an inner div so compact mode can line-clamp
+      // it. Clamping needs display:-webkit-box, which on a <td> drops the
+      // cell out of table layout entirely and makes rows *taller*.
+      el("td", { class: "sub-category-text" }, [el("div", { class: "cell-clamp", text: c.subCategory })]),
+      el("td", { class: "req-name" }, [el("div", { class: "cell-clamp", text: c.reqName })]),
+      el("td", { class: "req-description-cell" }, [el("div", { class: "cell-clamp", text: c.reqDescription })]),
+      el("td", {}, [levelChip]),
+      el("td", {}, tagChips),
+      el("td", {}, [buildStatusSelect(c.reqId, a.status)]),
+      el("td", { class: "reviewed-cell", text: a.lastReviewed ? new Date(a.lastReviewed).toLocaleDateString() : "never" })
+    ]);
+    if (c.reqId === state.openReqId) tr.classList.add("selected");
+    if (c.reqId === state.focusedReqId) tr.classList.add("focused");
+    tr.addEventListener("click", function () { focusRow(c.reqId); openDetail(c.reqId); });
+    tr.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openDetail(c.reqId);
+      }
+    });
+    return tr;
+  }
+
+  function toggleStage(stage) {
+    if (collapsedStages.has(stage)) collapsedStages.delete(stage);
+    else collapsedStages.add(stage);
+    render();
+  }
+
+  /** A clickable, collapsible divider row for one SPVS stage -- a count
+   *  and a small inline progress bar over exactly the rows currently shown
+   *  in that stage, so it reflects the active filters/search like the rest
+   *  of the table does. */
+  function buildStageHeaderRow(stage, groupRows) {
+    var implemented = groupRows.filter(function (r) { return r.audit.status === "implemented"; }).length;
+    var total = groupRows.length;
+    var pct = total ? (implemented / total) * 100 : 0;
+    var collapsed = collapsedStages.has(stage);
+    var inner = el("div", { class: "stage-group-inner" }, [
+      el("span", { class: "stage-chevron" }),
+      el("span", { class: "stage-group-label", text: stage }),
+      el("div", { class: "stage-group-track" }, [
+        el("div", { class: "stage-group-fill", styles: { width: pct + "%" } })
+      ]),
+      el("span", { class: "stage-group-count", text: implemented + "/" + total })
+    ]);
+    var tr = el("tr", {
+      class: "stage-group-row" + (collapsed ? " collapsed" : ""),
+      "data-stage": stage, tabindex: "0", role: "button", "aria-expanded": String(!collapsed)
+    }, [el("td", { colspan: "9" }, [inner])]);
+    tr.addEventListener("click", function () { toggleStage(stage); });
+    tr.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggleStage(stage);
+      }
+    });
+    return tr;
+  }
+
   function renderTable(rows) {
     var tbody = document.getElementById("controls-tbody");
     clear(tbody);
     var fragment = document.createDocumentFragment();
+    displayedRows = [];
 
-    rows.forEach(function (row) {
-      var c = row.control, a = row.audit;
-      var tagChips = c.tags.map(function (t) { return el("span", { class: "tag-chip", text: t }); });
-      var levelChip = el("span", { class: "level-chip level-" + c.level, text: String(c.level) });
-      // Level 1 and still Not Started is the combination worth spotting
-      // while scanning -- foundational and least done.
-      var reqIdChildren = [];
-      if (c.level === 1 && a.status === "not_started") {
-        reqIdChildren.push(el("span", { class: "risk-flag", "aria-label": "Level 1, not started", title: "Level 1, not started" }));
-      }
-      reqIdChildren.push(document.createTextNode(c.reqId));
-      var tr = el("tr", { tabindex: "-1", "data-req-id": c.reqId }, [
-        el("td", { class: "req-id-cell" }, reqIdChildren),
-        el("td", {}, [el("span", { class: "stage-badge", text: c.stage })]),
-        // Long text lives in an inner div so compact mode can line-clamp
-        // it. Clamping needs display:-webkit-box, which on a <td> drops the
-        // cell out of table layout entirely and makes rows *taller*.
-        el("td", { class: "sub-category-text" }, [el("div", { class: "cell-clamp", text: c.subCategory })]),
-        el("td", { class: "req-name" }, [el("div", { class: "cell-clamp", text: c.reqName })]),
-        el("td", { class: "req-description-cell" }, [el("div", { class: "cell-clamp", text: c.reqDescription })]),
-        el("td", {}, [levelChip]),
-        el("td", {}, tagChips),
-        el("td", {}, [buildStatusSelect(c.reqId, a.status)]),
-        el("td", { class: "reviewed-cell", text: a.lastReviewed ? new Date(a.lastReviewed).toLocaleDateString() : "never" })
-      ]);
-      if (c.reqId === state.openReqId) tr.classList.add("selected");
-      if (c.reqId === state.focusedReqId) tr.classList.add("focused");
-      tr.addEventListener("click", function () { focusRow(c.reqId); openDetail(c.reqId); });
-      tr.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openDetail(c.reqId);
-        }
+    if (groupingEnabled) {
+      STAGE_ORDER.forEach(function (stage) {
+        var groupRows = rows.filter(function (r) { return r.control.stage === stage; });
+        if (!groupRows.length) return;
+        fragment.appendChild(buildStageHeaderRow(stage, groupRows));
+        if (collapsedStages.has(stage)) return;
+        groupRows.forEach(function (row) {
+          fragment.appendChild(buildRow(row));
+          displayedRows.push(row);
+        });
       });
-      fragment.appendChild(tr);
-    });
+    } else {
+      rows.forEach(function (row) {
+        fragment.appendChild(buildRow(row));
+        displayedRows.push(row);
+      });
+    }
 
     tbody.appendChild(fragment);
   }
@@ -1071,6 +1138,19 @@
     document.getElementById("onboarding-dismiss").addEventListener("click", dismiss);
   }
 
+  function wireGrouping() {
+    var saved = readStored(GROUPING_KEY);
+    groupingEnabled = saved === null ? true : saved === "on";
+    var toggle = document.getElementById("grouping-toggle");
+    toggle.setAttribute("aria-pressed", String(groupingEnabled));
+    toggle.addEventListener("click", function () {
+      groupingEnabled = !groupingEnabled;
+      writeStored(GROUPING_KEY, groupingEnabled ? "on" : "off");
+      toggle.setAttribute("aria-pressed", String(groupingEnabled));
+      render();
+    });
+  }
+
   function renderHeroStats() {
     var container = document.getElementById("hero-stats");
     clear(container);
@@ -1330,10 +1410,10 @@
   }
 
   function moveFocus(delta) {
-    if (!visibleRows.length) return;
-    var index = visibleRows.findIndex(function (row) { return row.control.reqId === state.focusedReqId; });
-    var next = index === -1 ? 0 : Math.max(0, Math.min(visibleRows.length - 1, index + delta));
-    focusRow(visibleRows[next].control.reqId);
+    if (!displayedRows.length) return;
+    var index = displayedRows.findIndex(function (row) { return row.control.reqId === state.focusedReqId; });
+    var next = index === -1 ? 0 : Math.max(0, Math.min(displayedRows.length - 1, index + delta));
+    focusRow(displayedRows[next].control.reqId);
   }
 
   function toggleShortcuts(show) {
@@ -1393,10 +1473,16 @@
 
   function openControl(reqId) {
     if (!reqId) return;
-    if (CONTROLS.some(function (c) { return c.reqId === reqId; })) {
-      focusRow(reqId);
-      openDetail(reqId);
+    var control = CONTROLS.find(function (c) { return c.reqId === reqId; });
+    if (!control) return;
+    // A deep link to a control under a collapsed stage must expand that
+    // stage first, or the row it's trying to focus was never put in the DOM.
+    if (groupingEnabled && collapsedStages.has(control.stage)) {
+      collapsedStages.delete(control.stage);
+      render();
     }
+    focusRow(reqId);
+    openDetail(reqId);
   }
 
   function init() {
@@ -1407,6 +1493,7 @@
     readStateFromUrl();
     wireTheme();
     wireDensity();
+    wireGrouping();
     wireSearch();
     wireSort();
     wireColumnFilters();

@@ -43,7 +43,7 @@ with sync_playwright() as p:
     page.wait_for_selector("#controls-tbody tr")
 
     print("\n== rendering ==")
-    rows = page.locator("#controls-tbody tr").count()
+    rows = page.locator("#controls-tbody tr[data-req-id]").count()
     check("291 rows render", rows == 291, f"got {rows}")
     check("results count text", "291 of 291" in page.inner_text("#results-count"))
     check("hero stats populated", page.locator(".hero-stat").count() == 5)
@@ -107,6 +107,55 @@ with sync_playwright() as p:
     check("Req ID column stays visible on a narrow viewport", reqid_display != "none", reqid_display)
     page.set_viewport_size({"width": 1280, "height": 800})
 
+    print("\n== collapsible stage groups ==")
+    group_rows = page.locator(".stage-group-row").count()
+    check("one group header per stage present in the data", group_rows == 5, f"got {group_rows}")
+    plan_header = page.locator('.stage-group-row[data-stage="Plan"]')
+    check("group header starts expanded", plan_header.get_attribute("aria-expanded") == "true")
+    first_data_row_before = page.locator("#controls-tbody tr[data-req-id]").first.get_attribute("data-req-id")
+    plan_header.click()
+    page.wait_for_timeout(150)
+    check("group header collapses on click",
+          plan_header.get_attribute("aria-expanded") == "false")
+    plan_rows_hidden = page.evaluate("""() => {
+        const header = document.querySelector('.stage-group-row[data-stage="Plan"]');
+        let n = header.nextElementSibling, count = 0;
+        while (n && !n.classList.contains('stage-group-row')) { count++; n = n.nextElementSibling; }
+        return count;
+    }""")
+    check("collapsed group's rows are removed from the DOM", plan_rows_hidden == 0, plan_rows_hidden)
+    bulk_count_while_collapsed = page.inner_text("#results-count")
+    check("filtered count is unaffected by collapsing a group",
+          "291 of 291" in bulk_count_while_collapsed, bulk_count_while_collapsed)
+
+    page.keyboard.press("j")
+    page.wait_for_timeout(100)
+    focused_after_collapse = page.evaluate("() => document.activeElement.getAttribute('data-req-id')")
+    check("j skips rows hidden under a collapsed group",
+          focused_after_collapse != first_data_row_before, focused_after_collapse)
+
+    # A deep link into the collapsed Plan stage must expand it again.
+    collapsed_control = page.evaluate(
+        "() => window.SPVS_CONTROLS.find(c => c.stage === 'Plan').reqId")
+    page.goto(URL + "#" + collapsed_control)
+    page.wait_for_timeout(300)
+    check("deep link into a collapsed group re-expands it",
+          page.get_attribute('.stage-group-row[data-stage="Plan"]', "aria-expanded") == "true")
+    check("deep link still opens the right control",
+          page.inner_text("#detail-req-id").strip() == collapsed_control)
+    page.keyboard.press("Escape")
+
+    page.click("#grouping-toggle")
+    page.wait_for_timeout(150)
+    check("grouping toggle removes the stage header rows",
+          page.locator(".stage-group-row").count() == 0)
+    check("ungrouped view still shows all 291 controls",
+          page.locator("#controls-tbody tr[data-req-id]").count() == 291)
+    page.click("#grouping-toggle")
+    page.wait_for_timeout(150)
+    check("grouping toggle restores the stage header rows",
+          page.locator(".stage-group-row").count() == 5)
+
     print("\n== CSP: dynamic styling still works without 'unsafe-inline' ==")
     page.click('.view-tab[data-view="dashboard"]')
     page.wait_for_selector("#metric-overall .stat-big")
@@ -120,10 +169,10 @@ with sync_playwright() as p:
     page.click('.view-tab[data-view="controls"]')
 
     print("\n== inline status + persistence ==")
-    first_select = page.locator("#controls-tbody tr").first.locator("select.status-select")
+    first_select = page.locator("#controls-tbody tr[data-req-id]").first.locator("select.status-select")
     first_select.select_option("implemented")
     page.wait_for_timeout(120)
-    cls = page.locator("#controls-tbody tr").first.locator("select.status-select").get_attribute("class")
+    cls = page.locator("#controls-tbody tr[data-req-id]").first.locator("select.status-select").get_attribute("class")
     check("status select reflects new value", "implemented" in cls, cls)
     stored = page.evaluate("() => localStorage.getItem('spvs_audit_v1')")
     check("written to localStorage", stored and "implemented" in stored)
@@ -131,7 +180,7 @@ with sync_playwright() as p:
     print("\n== bulk edit ==")
     page.fill("#search-input", "branch protection")
     page.wait_for_timeout(250)
-    shown = page.locator("#controls-tbody tr").count()
+    shown = page.locator("#controls-tbody tr[data-req-id]").count()
     check("search narrows the table", 0 < shown < 291, f"got {shown}")
     page.select_option("#bulk-status", "in_progress")
     check("apply button names the count",
@@ -151,7 +200,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(150)
     url = page.url
     check("filter state in querystring", "level=1" in url, url)
-    level_rows = page.locator("#controls-tbody tr").count()
+    level_rows = page.locator("#controls-tbody tr[data-req-id]").count()
     check("Level 1 preset shows 85", level_rows == 85, f"got {level_rows}")
 
     page.goto(URL + "#V3.7.17")
@@ -219,10 +268,10 @@ with sync_playwright() as p:
     page.wait_for_timeout(100)
     check("density attribute toggles",
           page.evaluate("() => document.documentElement.getAttribute('data-density')") == "compact")
-    h_compact = page.locator("#controls-tbody tr").first.bounding_box()["height"]
+    h_compact = page.locator("#controls-tbody tr[data-req-id]").first.bounding_box()["height"]
     page.click("#density-toggle")
     page.wait_for_timeout(100)
-    h_comfort = page.locator("#controls-tbody tr").first.bounding_box()["height"]
+    h_comfort = page.locator("#controls-tbody tr[data-req-id]").first.bounding_box()["height"]
     check("compact rows are shorter", h_compact < h_comfort, f"{h_compact} vs {h_comfort}")
 
     print("\n== import validation ==")
@@ -375,7 +424,7 @@ with sync_playwright() as p:
         });
     }""")
     page.wait_for_timeout(250)
-    filtered = page.locator("#controls-tbody tr").count()
+    filtered = page.locator("#controls-tbody tr[data-req-id]").count()
     expected = page.evaluate(
         "() => window.SPVS_CONTROLS.filter(c => (c.owaspCicdTop10||[]).includes('CICD-SEC-6')).length")
     check("filtering by CICD-SEC-6 narrows the table", 0 < filtered < 291, f"got {filtered}")
@@ -386,7 +435,7 @@ with sync_playwright() as p:
     # Searching a framework ID should find the controls that map to it.
     page.fill("#search-input", "SA-15")
     page.wait_for_timeout(300)
-    found = page.locator("#controls-tbody tr").count()
+    found = page.locator("#controls-tbody tr[data-req-id]").count()
     check("searching a NIST ID finds mapped controls", found > 0, f"got {found}")
     page.fill("#search-input", "")
     page.wait_for_timeout(300)
