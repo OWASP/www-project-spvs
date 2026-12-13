@@ -1085,6 +1085,7 @@
     document.getElementById("detail-evidence").value = audit.evidenceLink || "";
     document.getElementById("detail-usertags").value = (audit.userTags || []).join(", ");
     document.getElementById("detail-notes").value = audit.notes || "";
+    renderLinkifiedNotes(audit.notes || "");
     document.getElementById("detail-last-reviewed").textContent =
       audit.lastReviewed ? new Date(audit.lastReviewed).toLocaleString() : "never";
     updateEvidenceLink(audit.evidenceLink || "");
@@ -1143,6 +1144,36 @@
     }
   }
 
+  var BARE_URL_RE = /https?:\/\/\S+/g;
+
+  /** Shows a read-only preview of Notes with any bare http(s) URL swapped
+   *  for a real link -- everything else stays plain text/textContent,
+   *  never innerHTML, and the link itself still goes through safeHref()'s
+   *  allowlist (always http/https here by construction, but checked the
+   *  same way as the Evidence field for consistency and defense in depth).
+   *  Hidden entirely when there's no link to show, since otherwise it
+   *  would just be a second, read-only copy of the textarea above it. */
+  function renderLinkifiedNotes(text) {
+    var container = document.getElementById("detail-notes-preview");
+    clear(container);
+    if (!text) { container.hidden = true; return; }
+    var lastIndex = 0, hasLink = false, match;
+    BARE_URL_RE.lastIndex = 0;
+    while ((match = BARE_URL_RE.exec(text)) !== null) {
+      if (match.index > lastIndex) container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      var href = safeHref(match[0]);
+      if (href) {
+        hasLink = true;
+        container.appendChild(el("a", { href: href, rel: "noopener noreferrer", target: "_blank", text: match[0] }));
+      } else {
+        container.appendChild(document.createTextNode(match[0]));
+      }
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < text.length) container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    container.hidden = !hasLink;
+  }
+
   function parseUserTags(value) {
     return value.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
   }
@@ -1167,6 +1198,7 @@
     });
     document.getElementById("detail-notes").addEventListener("input", function (e) {
       if (state.openReqId) setAudit(state.openReqId, { notes: e.target.value });
+      renderLinkifiedNotes(e.target.value);
     });
     document.getElementById("detail-close-btn").addEventListener("click", closeDetail);
     document.getElementById("detail-backdrop").addEventListener("click", closeDetail);

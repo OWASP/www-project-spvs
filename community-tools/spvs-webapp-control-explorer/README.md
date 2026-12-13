@@ -49,9 +49,10 @@ immediately, with a few seconds to **Undo** in a toast at the bottom of
 the screen; after that it's final, same as any other status change.
 
 **4. Record evidence as you go.** The Evidence/Link field turns into a
-clickable link for `http(s)` URLs. Notes are where the reasoning lives —
-particularly for anything marked Not Applicable, which is the first thing
-anyone reviewing your audit will question.
+clickable link for `http(s)` URLs, and a bare `http(s)` URL typed into
+Notes does the same in a small preview underneath it. Notes are where the
+reasoning lives — particularly for anything marked Not Applicable, which
+is the first thing anyone reviewing your audit will question.
 
 **5. Check the Dashboard tab** for where you stand and which areas are
 lagging. **Weakest Coverage Areas** is the one that tends to change plans.

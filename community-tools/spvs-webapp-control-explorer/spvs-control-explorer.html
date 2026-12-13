@@ -364,6 +364,10 @@
 
       <label for="detail-notes">Notes</label>
       <textarea id="detail-notes" rows="5" placeholder="Anything else worth recording"></textarea>
+      <!-- Only shown when a note contains an http(s) link; the matched
+           substring is the only part that ever becomes a real <a>, same
+           safeHref() allowlist as the Evidence field. See app.js. -->
+      <div id="detail-notes-preview" class="notes-preview" hidden></div>
 
       <p class="detail-meta">Last reviewed: <span id="detail-last-reviewed">never</span></p>
     </form>
