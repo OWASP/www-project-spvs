@@ -1103,6 +1103,43 @@ kbd {
   padding: 8px;
 }
 
+/* ---------- toast ---------- */
+
+.toast-container {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  box-shadow: 0 16px 40px -16px var(--shadow);
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.toast-action {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.toast-action:hover {
+  text-decoration: underline;
+}
+
 /* ---------- drawer ---------- */
 
 .drawer-backdrop {
