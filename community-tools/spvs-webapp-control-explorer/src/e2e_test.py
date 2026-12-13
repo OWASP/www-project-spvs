@@ -339,6 +339,60 @@ with sync_playwright() as p:
     check("results count is a live region",
           page.get_attribute("#results-count", "aria-live") == "polite")
 
+    print("\n== command palette ==")
+    page.goto(URL)
+    page.wait_for_selector("#controls-tbody tr")
+    page.keyboard.press("Control+k")
+    page.wait_for_timeout(150)
+    check("Ctrl+K opens the palette", not page.locator("#command-palette").is_hidden())
+    check("palette input took focus",
+          page.evaluate("() => document.activeElement.id") == "command-palette-input")
+    check("empty query shows the fixed command list, not 291 controls",
+          page.locator(".command-palette-item").count() == 9,
+          page.locator(".command-palette-item").count())
+
+    page.keyboard.type("V3.7.17")
+    page.wait_for_timeout(150)
+    item_text = page.inner_text("#command-palette-results")
+    check("typing a req ID narrows to that control", "V3.7.17" in item_text, item_text[:120])
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(250)
+    check("selecting a control result closes the palette",
+          page.locator("#command-palette").is_hidden())
+    check("selecting a control result opens its detail drawer",
+          "open" in (page.get_attribute("#detail-drawer", "class") or ""))
+    check("the right control opened",
+          page.inner_text("#detail-req-id").strip() == "V3.7.17")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+
+    page.keyboard.press("Control+k")
+    page.wait_for_timeout(150)
+    page.keyboard.type("density")
+    page.wait_for_timeout(150)
+    before_density = page.evaluate("() => document.documentElement.getAttribute('data-density')")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(150)
+    after_density = page.evaluate("() => document.documentElement.getAttribute('data-density')")
+    check("a matched command actually runs", after_density != before_density, (before_density, after_density))
+    check("running a command closes the palette",
+          page.locator("#command-palette").is_hidden())
+    page.click("#density-toggle")  # density toggle itself is a plain flip, restores the prior state
+    page.wait_for_timeout(100)
+
+    page.goto(URL + "#V3.7.17")
+    page.wait_for_timeout(300)
+    check("drawer is open ahead of the next check",
+          "open" in (page.get_attribute("#detail-drawer", "class") or ""))
+    page.keyboard.press("Control+k")
+    page.wait_for_timeout(150)
+    check("palette does not stack on an already-open drawer",
+          page.locator("#command-palette").is_hidden())
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+    page.goto(URL)
+    page.wait_for_selector("#controls-tbody tr")
+
     print("\n== keyboard navigation ==")
     page.goto(URL)
     page.wait_for_selector("#controls-tbody tr")
