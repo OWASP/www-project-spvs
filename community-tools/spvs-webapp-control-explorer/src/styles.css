@@ -1088,6 +1088,65 @@ kbd {
   margin-bottom: 6px;
 }
 
+/* ---------- import diff preview ---------- */
+
+.import-diff-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.import-diff-summary {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.import-diff-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+
+.import-diff-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: var(--surface-2);
+}
+
+.import-diff-reqid {
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  width: 70px;
+}
+
+.import-diff-arrow {
+  color: var(--text-muted);
+}
+
+.import-diff-row.improved .import-diff-to { color: var(--status-implemented); font-weight: 600; }
+.import-diff-row.regressed .import-diff-to { color: var(--status-not_started); font-weight: 600; }
+
+.import-diff-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.import-diff-actions .btn-subtle {
+  width: auto;
+  margin-top: 0;
+}
+
 /* ---------- column filter popover ---------- */
 
 .col-filter-popover {

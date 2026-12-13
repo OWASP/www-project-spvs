@@ -460,6 +460,49 @@ with sync_playwright() as p:
           "NaN" not in page.inner_text("#dashboard-view"))
     page.click('.view-tab[data-view="controls"]')
 
+    print("\n== import diff preview ==")
+    # hasExistingWork() must be true for the diff dialog to show at all --
+    # start from a clean slate so V1.1.2's "unchanged" expectation below
+    # isn't disturbed by whatever an earlier section left in storage.
+    page.evaluate("""() => {
+        localStorage.setItem('spvs_audit_v1', JSON.stringify({
+            'V1.1.1': {status: 'in_progress', notes: '', owner: '', evidenceLink: '', userTags: [], lastReviewed: null}
+        }));
+    }""")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    diff_import = {
+        "schema_version": "1.0",
+        "audits": {
+            "V1.1.1": {"status": "implemented"},   # improves
+            "V1.1.2": {"status": "not_started"},   # unchanged (already default)
+        },
+    }
+    diff_path = pathlib.Path("/tmp/diff-import.json")
+    diff_path.write_text(json.dumps(diff_import))
+    page.set_input_files("#import-file", str(diff_path))
+    page.wait_for_timeout(300)
+    check("diff dialog opens instead of applying immediately",
+          not page.locator("#import-diff-dialog").is_hidden())
+    diff_text = page.inner_text("#import-diff-list")
+    check("diff lists the one control that actually changes status",
+          "V1.1.1" in diff_text and "V1.1.2" not in diff_text, diff_text)
+    stored_before_confirm = page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")
+    check("nothing is applied until the dialog is confirmed",
+          stored_before_confirm["V1.1.1"]["status"] == "in_progress", stored_before_confirm["V1.1.1"])
+    page.click("#import-diff-cancel")
+    page.wait_for_timeout(150)
+    check("cancel closes the dialog without applying anything",
+          page.locator("#import-diff-dialog").is_hidden() and
+          page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")["V1.1.1"]["status"] == "in_progress")
+
+    page.set_input_files("#import-file", str(diff_path))
+    page.wait_for_timeout(300)
+    page.click("#import-diff-confirm")
+    page.wait_for_timeout(300)
+    check("confirming the diff applies the import",
+          page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")["V1.1.1"]["status"] == "implemented")
+
     print("\n== CLI report import ==")
     page.evaluate("() => localStorage.clear()")
     page.reload()

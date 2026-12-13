@@ -370,6 +370,23 @@
   </div>
 </aside>
 
+<div id="import-diff-backdrop" class="drawer-backdrop"></div>
+<div id="import-diff-dialog" class="shortcuts-dialog import-diff-dialog" role="dialog" aria-modal="true"
+     aria-labelledby="import-diff-title" hidden>
+  <div class="drawer-header">
+    <h2 class="drawer-title" id="import-diff-title">Review this import</h2>
+    <button id="import-diff-close" class="icon-btn" type="button" aria-label="Cancel">
+      <svg class="icon"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+  <p class="import-diff-summary" id="import-diff-summary"></p>
+  <div class="import-diff-list" id="import-diff-list"></div>
+  <div class="import-diff-actions">
+    <button id="import-diff-cancel" class="btn btn-subtle" type="button">Cancel</button>
+    <button id="import-diff-confirm" class="btn" type="button">Import</button>
+  </div>
+</div>
+
 <div id="shortcuts-backdrop" class="drawer-backdrop"></div>
 <div id="shortcuts-dialog" class="shortcuts-dialog" role="dialog" aria-modal="true"
      aria-labelledby="shortcuts-title" hidden>
