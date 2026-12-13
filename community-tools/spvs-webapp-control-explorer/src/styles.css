@@ -202,13 +202,47 @@ details[open] > summary .icon.chevron {
   top: 0;
   z-index: 20;
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 24px;
+  flex-direction: column;
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   backdrop-filter: blur(12px) saturate(1.15);
   -webkit-backdrop-filter: blur(12px) saturate(1.15);
   border-bottom: 1px solid var(--border);
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 24px;
+}
+
+/* ---------- ambient header progress ---------- */
+
+.progress-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px 8px;
+}
+
+.progress-strip-track {
+  flex: 1;
+  display: flex;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--elevated-2);
+}
+
+.progress-strip-segment {
+  height: 100%;
+}
+
+.progress-strip-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .view-tabs {
@@ -427,6 +461,46 @@ details[open] > summary .icon.chevron {
   padding: 18px 24px;
 }
 
+/* ---------- onboarding card ---------- */
+
+.onboarding-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: var(--accent-soft);
+}
+
+.onboarding-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.onboarding-text strong {
+  font-size: 13.5px;
+}
+
+.onboarding-text span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.onboarding-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.onboarding-actions .btn-subtle {
+  width: auto;
+  margin-top: 0;
+}
+
 .content-header {
   display: flex;
   align-items: center;
@@ -608,8 +682,26 @@ td {
 }
 
 .req-id-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font-weight: 600;
   color: var(--text-muted);
+}
+
+/* ---------- risk flag ---------- */
+/* Level 1 and still Not Started is the combination worth seeing while
+   scanning, not just after opening the Dashboard: it is foundational and
+   least done. */
+
+.risk-flag {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 7px solid var(--status-not_started);
 }
 
 .req-name {
@@ -1172,6 +1264,15 @@ kbd {
   }
   .drawer {
     width: 100vw;
+  }
+  /* Sub-Category (3rd column) and Description (5th column) are the two
+     columns that cost the most width for the least glance-value once the
+     window narrows -- Req ID, Requirement name, Level and Status stay. */
+  #controls-table th:nth-child(3),
+  #controls-table td:nth-child(3),
+  #controls-table th:nth-child(5),
+  #controls-table td:nth-child(5) {
+    display: none;
   }
 }
 
