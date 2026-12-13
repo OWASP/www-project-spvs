@@ -374,6 +374,12 @@ details[open] > summary .icon.chevron {
   border-color: var(--accent);
 }
 
+.btn-icon[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+
 /* ---------- layout ---------- */
 
 .layout {
@@ -679,6 +685,71 @@ td {
   padding: 12px 12px;
   vertical-align: top;
   word-wrap: break-word;
+}
+
+/* ---------- stage group header rows ---------- */
+
+.stage-group-row {
+  cursor: pointer;
+  background: var(--surface-2);
+}
+
+.stage-group-row:hover {
+  background: var(--elevated-2);
+}
+
+.stage-group-row td {
+  padding: 8px 12px;
+}
+
+.stage-group-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stage-chevron {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.stage-group-row.collapsed .stage-chevron {
+  transform: rotate(-90deg);
+}
+
+.stage-group-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.stage-group-track {
+  flex: 1;
+  max-width: 220px;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--elevated-2);
+}
+
+.stage-group-fill {
+  height: 100%;
+  background: var(--status-implemented);
+}
+
+.stage-group-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
 }
 
 .req-id-cell {
