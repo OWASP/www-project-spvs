@@ -1593,6 +1593,84 @@
     });
   }
 
+  /** Per-control status changes an explorer-export import would make,
+   *  computed against live audit state without applying anything -- the
+   *  preview behind the import confirmation. Only status is diffed (other
+   *  fields like notes/owner always merge silently, same as today); status
+   *  is the one field whose change actually shifts the Dashboard. */
+  function buildImportDiff(parsedAudits) {
+    var changes = [];
+    Object.keys(parsedAudits).forEach(function (reqId) {
+      var incomingStatus = normalizeAuditRecord(parsedAudits[reqId]).status;
+      var currentStatus = getAudit(reqId).status;
+      if (currentStatus !== incomingStatus) {
+        changes.push({ reqId: reqId, from: currentStatus, to: incomingStatus });
+      }
+    });
+    return changes;
+  }
+
+  function buildImportDiffRow(change) {
+    var improved = STATUS_ORDER_INDEX[change.to] > STATUS_ORDER_INDEX[change.from];
+    return el("div", { class: "import-diff-row" + (improved ? " improved" : " regressed") }, [
+      el("span", { class: "import-diff-reqid", text: change.reqId }),
+      el("span", { class: "import-diff-from", text: STATUS_LABELS[change.from] }),
+      el("span", { class: "import-diff-arrow", text: "→" }),
+      el("span", { class: "import-diff-to", text: STATUS_LABELS[change.to] })
+    ]);
+  }
+
+  var pendingImportConfirm = null;
+
+  function closeImportDiff() {
+    pendingImportConfirm = null;
+    document.getElementById("import-diff-dialog").hidden = true;
+    document.getElementById("import-diff-backdrop").classList.remove("open");
+  }
+
+  /** Shows what an explorer-export import would actually change instead of
+   *  today's one-size-fits-all "this cannot be undone, continue?" -- onConfirm
+   *  runs the real merge only if the user clicks through. */
+  function showImportDiff(changes, onConfirm) {
+    pendingImportConfirm = onConfirm;
+    var summaryEl = document.getElementById("import-diff-summary");
+    var list = document.getElementById("import-diff-list");
+    clear(list);
+    if (changes.length) {
+      summaryEl.textContent = changes.length + " control(s) would change status:";
+      changes.forEach(function (c) { list.appendChild(buildImportDiffRow(c)); });
+    } else {
+      summaryEl.textContent = "No control's status would change. Other fields (owner, evidence, " +
+        "notes, tags) may still update for any control this file covers.";
+    }
+    document.getElementById("import-diff-dialog").hidden = false;
+    document.getElementById("import-diff-backdrop").classList.add("open");
+    document.getElementById("import-diff-confirm").focus();
+  }
+
+  function wireImportDiff() {
+    document.getElementById("import-diff-confirm").addEventListener("click", function () {
+      var confirmed = pendingImportConfirm;
+      closeImportDiff();
+      if (confirmed) confirmed();
+    });
+    document.getElementById("import-diff-cancel").addEventListener("click", closeImportDiff);
+    document.getElementById("import-diff-close").addEventListener("click", closeImportDiff);
+    document.getElementById("import-diff-backdrop").addEventListener("click", closeImportDiff);
+    document.getElementById("import-diff-dialog").addEventListener("keydown", function (e) { trapFocus(this, e); });
+  }
+
+  function finishImport(parsed) {
+    try {
+      var summary = mergeImported(parsed);
+      saveAudits();
+      render();
+      window.alert("Imported " + summary + ".");
+    } catch (err) {
+      window.alert("Could not import this file: " + err.message);
+    }
+  }
+
   function wireImport() {
     document.getElementById("import-file").addEventListener("change", function (e) {
       var file = e.target.files[0];
@@ -1602,13 +1680,6 @@
       if (file.size > MAX_IMPORT_BYTES) {
         window.alert("That file is " + Math.round(file.size / 1048576) + " MB, which is far larger than any " +
                      "SPVS audit export. Nothing was imported.");
-        return;
-      }
-      // An import overwrites per-control state and there is no undo, so it
-      // asks before replacing work that is already there.
-      if (hasExistingWork() &&
-          !window.confirm("Importing merges over your current audit data for any control the file covers.\n\n" +
-                          "This cannot be undone. Export a backup first if you need one.\n\nContinue?")) {
         return;
       }
 
@@ -1625,14 +1696,27 @@
         if (parsed && parsed.schema_version && parsed.schema_version !== SCHEMA_VERSION) {
           console.warn("Importing schema_version " + parsed.schema_version + "; attempting merge anyway.");
         }
-        try {
-          var summary = mergeImported(parsed);
-          saveAudits();
-          render();
-          window.alert("Imported " + summary + ".");
-        } catch (err) {
-          window.alert("Could not import this file: " + err.message);
+
+        if (!hasExistingWork()) {
+          finishImport(parsed);
+          return;
         }
+
+        // Explorer-export shape: show what would actually change instead
+        // of a generic "this cannot be undone" wall. A spvs-check CLI
+        // report keeps the simpler confirm -- it only ever fills in or
+        // refreshes controls the CLI itself checked, a narrower blast
+        // radius that doesn't need a per-control preview.
+        if (parsed && parsed.audits && typeof parsed.audits === "object") {
+          showImportDiff(buildImportDiff(parsed.audits), function () { finishImport(parsed); });
+          return;
+        }
+
+        if (!window.confirm("Importing merges over your current audit data for any control the file covers.\n\n" +
+                            "This cannot be undone. Export a backup first if you need one.\n\nContinue?")) {
+          return;
+        }
+        finishImport(parsed);
       };
       reader.readAsText(file);
     });
@@ -1676,6 +1760,7 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
         if (!document.getElementById("shortcuts-dialog").hidden) { toggleShortcuts(false); return; }
+        if (!document.getElementById("import-diff-dialog").hidden) { closeImportDiff(); return; }
         if (openPopoverGroup) { closePopover(); return; }
         if (state.openReqId) closeDetail();
         return;
@@ -1743,6 +1828,7 @@
     wireSavedViews();
     wireExportMenu();
     wireImport();
+    wireImportDiff();
     wireBulkEdit();
     wireDetailForm();
     wireTabs();

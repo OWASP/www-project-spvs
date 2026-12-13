@@ -189,7 +189,9 @@ a few invariants are deliberate rather than incidental:
 Import accepts this shape, or a `spvs-check` CLI `report.json`, and merges
 it into your current audit data — controls not mentioned in the file are
 left alone. Every field is validated on the way in; anything unrecognized
-falls back to a safe default rather than being stored.
+falls back to a safe default rather than being stored. If you already have
+audit data saved, importing an explorer export first shows a preview of
+which controls would actually change status before anything is applied.
 
 ## Files
 
