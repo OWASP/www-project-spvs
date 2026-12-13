@@ -56,40 +56,49 @@
 </header>
 
 <div class="toolbar">
-  <nav class="view-tabs">
-    <button class="view-tab active" data-view="controls" type="button">
-      <svg class="icon"><use href="#icon-list"/></svg>Controls
-    </button>
-    <button class="view-tab" data-view="dashboard" type="button">
-      <svg class="icon"><use href="#icon-grid"/></svg>Dashboard
-    </button>
-  </nav>
+  <div class="toolbar-row">
+    <nav class="view-tabs">
+      <button class="view-tab active" data-view="controls" type="button">
+        <svg class="icon"><use href="#icon-list"/></svg>Controls
+      </button>
+      <button class="view-tab" data-view="dashboard" type="button">
+        <svg class="icon"><use href="#icon-grid"/></svg>Dashboard
+      </button>
+    </nav>
 
-  <div class="toolbar-search">
-    <svg class="icon search-icon"><use href="#icon-search"/></svg>
-    <input type="search" id="search-input" placeholder="Search req ID, name, description, tags, notes...">
+    <div class="toolbar-search">
+      <svg class="icon search-icon"><use href="#icon-search"/></svg>
+      <input type="search" id="search-input" placeholder="Search req ID, name, description, tags, notes...">
+    </div>
+
+    <div class="toolbar-actions">
+      <div class="menu-wrap">
+        <button id="export-btn" class="btn" type="button" aria-haspopup="true" aria-expanded="false">
+          <svg class="icon"><use href="#icon-download"/></svg>Export
+        </button>
+        <div id="export-menu" class="menu" role="menu" hidden>
+          <button class="menu-item" type="button" data-export="json" role="menuitem">JSON (re-importable backup)</button>
+          <button class="menu-item" type="button" data-export="csv" role="menuitem">CSV (spreadsheet)</button>
+          <button class="menu-item" type="button" data-export="md" role="menuitem">Markdown (report)</button>
+        </div>
+      </div>
+      <label class="btn" for="import-file"><svg class="icon"><use href="#icon-upload"/></svg>Import</label>
+      <input type="file" id="import-file" accept="application/json" hidden>
+      <button id="density-toggle" class="btn btn-icon" type="button"
+              aria-label="Toggle row density" title="Toggle row density">
+        <svg class="icon"><use href="#icon-list" id="density-icon-use"/></svg>
+      </button>
+      <button id="theme-toggle" class="btn btn-icon" type="button" aria-label="Toggle light/dark mode">
+        <svg class="icon"><use href="#icon-sun" id="theme-icon-use"/></svg>
+      </button>
+    </div>
   </div>
 
-  <div class="toolbar-actions">
-    <div class="menu-wrap">
-      <button id="export-btn" class="btn" type="button" aria-haspopup="true" aria-expanded="false">
-        <svg class="icon"><use href="#icon-download"/></svg>Export
-      </button>
-      <div id="export-menu" class="menu" role="menu" hidden>
-        <button class="menu-item" type="button" data-export="json" role="menuitem">JSON (re-importable backup)</button>
-        <button class="menu-item" type="button" data-export="csv" role="menuitem">CSV (spreadsheet)</button>
-        <button class="menu-item" type="button" data-export="md" role="menuitem">Markdown (report)</button>
-      </div>
-    </div>
-    <label class="btn" for="import-file"><svg class="icon"><use href="#icon-upload"/></svg>Import</label>
-    <input type="file" id="import-file" accept="application/json" hidden>
-    <button id="density-toggle" class="btn btn-icon" type="button"
-            aria-label="Toggle row density" title="Toggle row density">
-      <svg class="icon"><use href="#icon-list" id="density-icon-use"/></svg>
-    </button>
-    <button id="theme-toggle" class="btn btn-icon" type="button" aria-label="Toggle light/dark mode">
-      <svg class="icon"><use href="#icon-sun" id="theme-icon-use"/></svg>
-    </button>
+  <!-- Ambient status so someone heads-down filtering on the Controls tab
+       doesn't have to switch to the Dashboard to see where they stand. -->
+  <div class="progress-strip" id="header-progress">
+    <div class="progress-strip-track" id="header-progress-track"></div>
+    <span class="progress-strip-label" id="header-progress-label"></span>
   </div>
 </div>
 
@@ -164,6 +173,17 @@
   </aside>
 
   <main class="content">
+    <div id="onboarding-card" class="onboarding-card" hidden>
+      <div class="onboarding-text">
+        <strong>291 controls is a research project.</strong>
+        <span>Most audits start with Level 1 &mdash; 85 controls.</span>
+      </div>
+      <div class="onboarding-actions">
+        <button id="onboarding-level1" class="btn" type="button">Start with Level 1</button>
+        <button id="onboarding-dismiss" class="btn btn-subtle" type="button">Show all</button>
+      </div>
+    </div>
+
     <div class="content-header">
       <span id="results-count" aria-live="polite"></span>
 

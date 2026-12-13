@@ -48,6 +48,65 @@ with sync_playwright() as p:
     check("results count text", "291 of 291" in page.inner_text("#results-count"))
     check("hero stats populated", page.locator(".hero-stat").count() == 5)
 
+    print("\n== onboarding card ==")
+    check("onboarding card shown on a first visit",
+          not page.locator("#onboarding-card").is_hidden())
+    page.click("#onboarding-level1")
+    page.wait_for_timeout(150)
+    check("onboarding card dismisses itself",
+          page.locator("#onboarding-card").is_hidden())
+    check("its button applied the Level 1 preset",
+          "level=1" in page.url, page.url)
+    onboarded = page.evaluate("() => localStorage.getItem('spvs_onboarded_v1')")
+    check("dismissal is persisted", onboarded is not None, onboarded)
+    page.click("#clear-filters-btn")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    check("card stays dismissed after reload",
+          page.locator("#onboarding-card").is_hidden())
+
+    print("\n== ambient header progress ==")
+    label = page.inner_text("#header-progress-label")
+    check("header progress label is a percentage", "% implemented" in label, label)
+    segments = page.locator(".progress-strip-segment").count()
+    check("header progress strip has at least one segment", segments >= 1, f"got {segments}")
+
+    print("\n== risk flag (Level 1 + Not Started) ==")
+    sample = page.evaluate("""() => {
+        const level1 = window.SPVS_CONTROLS.find(c => c.level === 1);
+        const other = window.SPVS_CONTROLS.find(c => c.level !== 1);
+        return {level1: level1.reqId, other: other.reqId};
+    }""")
+    flagged = page.locator(f'tr[data-req-id="{sample["level1"]}"] .risk-flag').count()
+    check("a fresh Level 1 control is flagged", flagged == 1, f"got {flagged}")
+    not_flagged = page.locator(f'tr[data-req-id="{sample["other"]}"] .risk-flag').count()
+    check("a non-Level-1 control is not flagged", not_flagged == 0, f"got {not_flagged}")
+    page.locator(f'tr[data-req-id="{sample["level1"]}"] select.status-select').select_option("implemented")
+    page.wait_for_timeout(150)
+    flagged_after = page.locator(f'tr[data-req-id="{sample["level1"]}"] .risk-flag').count()
+    check("flag clears once that control is no longer Not Started",
+          flagged_after == 0, f"got {flagged_after}")
+
+    print("\n== live filter counts ==")
+    level_label = page.evaluate("""() => {
+        const l = [...document.querySelectorAll('#filter-level label')]
+            .find(x => x.textContent.indexOf('Level 1 ') === 0);
+        return l ? l.textContent : null;
+    }""")
+    check("Level 1 checkbox shows a count matching the dataset",
+          level_label == "Level 1 (85)", level_label)
+
+    print("\n== responsive narrow layout ==")
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.wait_for_timeout(100)
+    desc_display = page.evaluate(
+        "() => getComputedStyle(document.querySelector('#controls-table thead th:nth-child(5)')).display")
+    check("Description column hides on a narrow viewport", desc_display == "none", desc_display)
+    reqid_display = page.evaluate(
+        "() => getComputedStyle(document.querySelector('#controls-table thead th:nth-child(1)')).display")
+    check("Req ID column stays visible on a narrow viewport", reqid_display != "none", reqid_display)
+    page.set_viewport_size({"width": 1280, "height": 800})
+
     print("\n== CSP: dynamic styling still works without 'unsafe-inline' ==")
     page.click('.view-tab[data-view="dashboard"]')
     page.wait_for_selector("#metric-overall .stat-big")

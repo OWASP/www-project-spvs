@@ -25,6 +25,7 @@
   var STORAGE_KEY = "spvs_audit_v1";
   var THEME_KEY = "spvs_theme";
   var DENSITY_KEY = "spvs_density";
+  var ONBOARDED_KEY = "spvs_onboarded_v1";
   var SCHEMA_VERSION = "1.0";
   // Generous for a 291-control audit (a full export is ~100 KB) and small
   // enough that a mistaken file selection fails fast instead of hanging the
@@ -269,19 +270,55 @@
     return { options: [], labelFn: null };
   }
 
-  function matchesFilters(control, audit) {
+  /**
+   * exceptGroup, if given, skips that one filter group's own check -- used
+   * by countForFilterOption() to answer "how many rows would this option
+   * add," which has to ignore the group the option itself belongs to while
+   * still respecting every other active filter.
+   */
+  function matchesFilters(control, audit, exceptGroup) {
     var f = state.filters;
-    if (f.stage.size && !f.stage.has(control.stage)) return false;
-    if (f.level.size && !f.level.has(String(control.level))) return false;
-    if (f.subCategory.size && !f.subCategory.has(control.subCategory)) return false;
-    if (f.status.size && !f.status.has(audit.status)) return false;
-    if (f.tags.size && !control.tags.some(function (t) { return f.tags.has(t); })) return false;
-    if (f.userTags.size && !(audit.userTags || []).some(function (t) { return f.userTags.has(t); })) return false;
+    if (exceptGroup !== "stage" && f.stage.size && !f.stage.has(control.stage)) return false;
+    if (exceptGroup !== "level" && f.level.size && !f.level.has(String(control.level))) return false;
+    if (exceptGroup !== "subCategory" && f.subCategory.size && !f.subCategory.has(control.subCategory)) return false;
+    if (exceptGroup !== "status" && f.status.size && !f.status.has(audit.status)) return false;
+    if (exceptGroup !== "tags" && f.tags.size && !control.tags.some(function (t) { return f.tags.has(t); })) return false;
+    if (exceptGroup !== "userTags" && f.userTags.size && !(audit.userTags || []).some(function (t) { return f.userTags.has(t); })) return false;
     for (var i = 0; i < MAPPING_FIELDS.length; i++) {
       var key = MAPPING_FIELDS[i].key;
-      if (f[key].size && !(control[key] || []).some(function (v) { return f[key].has(v); })) return false;
+      if (exceptGroup !== key && f[key].size && !(control[key] || []).some(function (v) { return f[key].has(v); })) return false;
     }
     return true;
+  }
+
+  /** Whether one control/audit pair carries a given filter group's value --
+   *  the per-option half of matchesFilters(), used for live filter counts. */
+  function valueMatchesGroup(groupKey, value, control, audit) {
+    if (groupKey === "stage") return control.stage === value;
+    if (groupKey === "level") return String(control.level) === value;
+    if (groupKey === "status") return audit.status === value;
+    if (groupKey === "subCategory") return control.subCategory === value;
+    if (groupKey === "tags") return control.tags.indexOf(value) !== -1;
+    if (groupKey === "userTags") return (audit.userTags || []).indexOf(value) !== -1;
+    if (MAPPING_FIELDS.some(function (f) { return f.key === groupKey; })) {
+      return (control[groupKey] || []).indexOf(value) !== -1;
+    }
+    return false;
+  }
+
+  /** Rows this option would add on top of every other active filter and
+   *  the current search -- "if I check this," not "regardless of my other
+   *  filters," which is the standard faceted-search count semantics. */
+  function countForFilterOption(groupKey, value) {
+    var count = 0;
+    CONTROLS.forEach(function (c) {
+      var a = getAudit(c.reqId);
+      if (!matchesSearch(c, a)) return;
+      if (!matchesFilters(c, a, groupKey)) return;
+      if (!valueMatchesGroup(groupKey, value, c, a)) return;
+      count++;
+    });
+    return count;
   }
 
   function matchesSearch(control, audit) {
@@ -402,7 +439,8 @@
         else state.filters[groupKey].delete(value);
         render();
       });
-      var label = el("label", { for: id, text: labelFn ? labelFn(value) : value });
+      var baseLabel = labelFn ? labelFn(value) : value;
+      var label = el("label", { for: id, text: baseLabel + " (" + countForFilterOption(groupKey, value) + ")" });
       container.appendChild(el("div", { class: "filter-option" }, [checkbox, label]));
     });
   }
@@ -479,8 +517,15 @@
       var c = row.control, a = row.audit;
       var tagChips = c.tags.map(function (t) { return el("span", { class: "tag-chip", text: t }); });
       var levelChip = el("span", { class: "level-chip level-" + c.level, text: String(c.level) });
+      // Level 1 and still Not Started is the combination worth spotting
+      // while scanning -- foundational and least done.
+      var reqIdChildren = [];
+      if (c.level === 1 && a.status === "not_started") {
+        reqIdChildren.push(el("span", { class: "risk-flag", "aria-label": "Level 1, not started", title: "Level 1, not started" }));
+      }
+      reqIdChildren.push(document.createTextNode(c.reqId));
       var tr = el("tr", { tabindex: "-1", "data-req-id": c.reqId }, [
-        el("td", { class: "req-id-cell", text: c.reqId }),
+        el("td", { class: "req-id-cell" }, reqIdChildren),
         el("td", {}, [el("span", { class: "stage-badge", text: c.stage })]),
         // Long text lives in an inner div so compact mode can line-clamp
         // it. Clamping needs display:-webkit-box, which on a <td> drops the
@@ -523,6 +568,26 @@
     }
   }
 
+  /** Ambient status in the sticky header, visible while filtering/auditing
+   *  on the Controls tab without switching to the Dashboard. */
+  function renderHeaderProgress() {
+    var track = document.getElementById("header-progress-track");
+    if (!track) return;
+    clear(track);
+    var counts = computeStatusCounts();
+    var total = CONTROLS.length;
+    STATUS_LIST.forEach(function (s) {
+      var pct = total ? (counts[s.key] / total) * 100 : 0;
+      if (pct <= 0) return;
+      track.appendChild(el("div", {
+        class: "progress-strip-segment",
+        styles: { width: pct + "%", background: "var(--status-" + s.key + ")" }
+      }));
+    });
+    var pctImplemented = total ? Math.round((counts.implemented / total) * 100) : 0;
+    document.getElementById("header-progress-label").textContent = pctImplemented + "% implemented";
+  }
+
   function render() {
     visibleRows = getFilteredSorted();
     document.getElementById("results-count").textContent =
@@ -533,6 +598,7 @@
     renderFilterButtonStates();
     refreshOpenPopover();
     updateBulkBar();
+    renderHeaderProgress();
     writeStateToUrl();
   }
 
@@ -553,6 +619,15 @@
     return getAudit(control.reqId).status === "implemented";
   }
 
+  /** Status distribution across all controls -- shared by the Dashboard's
+   *  Overall Progress metric and the header's ambient progress strip, so
+   *  the two can't drift out of sync. */
+  function computeStatusCounts() {
+    var counts = { not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0 };
+    CONTROLS.forEach(function (c) { counts[getAudit(c.reqId).status]++; });
+    return counts;
+  }
+
   function metricBody(id) {
     var body = document.querySelector("#" + id + " .metric-body");
     clear(body);
@@ -562,11 +637,10 @@
   // Metric 1: Overall Progress -- status distribution across all controls.
   function renderOverallMetric() {
     var body = metricBody("metric-overall");
-    var counts = { not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0 };
     // getAudit() always returns a validated status, so every increment
     // lands in a real bucket -- this used to produce NaN on imported data
     // carrying an unrecognized status.
-    CONTROLS.forEach(function (c) { counts[getAudit(c.reqId).status]++; });
+    var counts = computeStatusCounts();
     var total = CONTROLS.length;
     var pctImplemented = total ? Math.round((counts.implemented / total) * 100) : 0;
 
@@ -979,6 +1053,24 @@
     });
   }
 
+  /** One-time card above the table pointing a new user at the Level 1
+   *  preset instead of 291 Not Started rows -- the same advice the README
+   *  gives in prose, as one click. */
+  function wireOnboarding() {
+    var card = document.getElementById("onboarding-card");
+    if (readStored(ONBOARDED_KEY)) return;
+    card.hidden = false;
+    function dismiss() {
+      card.hidden = true;
+      writeStored(ONBOARDED_KEY, "1");
+    }
+    document.getElementById("onboarding-level1").addEventListener("click", function () {
+      document.getElementById("preset-level1").click();
+      dismiss();
+    });
+    document.getElementById("onboarding-dismiss").addEventListener("click", dismiss);
+  }
+
   function renderHeroStats() {
     var container = document.getElementById("hero-stats");
     clear(container);
@@ -1325,6 +1417,7 @@
     wireDetailForm();
     wireTabs();
     wireKeyboard();
+    wireOnboarding();
     renderHeroStats();
 
     // Following a #V3.7.1 link while already on the page is a fragment
