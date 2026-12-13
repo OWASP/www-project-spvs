@@ -39,6 +39,13 @@ with sync_playwright() as p:
     page = browser.new_page()
     page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
+    # One handler for every window.confirm()/window.prompt() the tool opens,
+    # registered once: a second page.on("dialog", ...) listener would also
+    # fire for every later dialog (Playwright doesn't scope these to a
+    # section of the script), racing whichever listener happens to resolve
+    # the dialog first.
+    next_prompt_text = {"value": None}
+    page.on("dialog", lambda d: d.accept(next_prompt_text["value"]) if d.type == "prompt" else d.accept())
     page.goto(URL)
     page.wait_for_selector("#controls-tbody tr")
 
@@ -166,6 +173,41 @@ with sync_playwright() as p:
     check("stacked bar segments rendered", seg >= 1, f"got {seg}")
     check("overall metric is numeric, not NaN",
           "NaN" not in page.inner_text("#metric-overall"))
+
+    print("\n== progress trend ==")
+    check("a single day's snapshot shows the 'needs more days' hint, not a 1-bar chart",
+          "isn't one yet" in page.inner_text("#metric-trend"))
+    raw_history = page.evaluate("() => localStorage.getItem('spvs_history_v1')")
+    history = json.loads(raw_history)
+    check("one history entry recorded for today", len(history) == 1, raw_history)
+    live_counts = page.evaluate("""() => {
+        const a = JSON.parse(localStorage.getItem('spvs_audit_v1'));
+        const counts = {not_started: 0, in_progress: 0, implemented: 0, not_applicable: 0};
+        window.SPVS_CONTROLS.forEach(c => {
+            const status = (a[c.reqId] && a[c.reqId].status) || 'not_started';
+            counts[status]++;
+        });
+        return counts;
+    }""")
+    check("recorded snapshot matches the live status counts",
+          history[0]["counts"] == live_counts, (history[0]["counts"], live_counts))
+
+    # A second, earlier, hand-crafted day exercises both the sparkline
+    # render path and loadHistory()'s own validation -- a malformed third
+    # entry must be dropped rather than corrupting the chart.
+    page.evaluate("""() => {
+        const h = JSON.parse(localStorage.getItem('spvs_history_v1'));
+        h.unshift({date: '2026-01-01', counts: {not_started: 291, in_progress: 0, implemented: 0, not_applicable: 0}, pctImplemented: 0});
+        h.push({date: 'not-a-date', counts: {}, pctImplemented: 'oops'});
+        localStorage.setItem('spvs_history_v1', JSON.stringify(h));
+    }""")
+    page.click('.view-tab[data-view="controls"]')
+    page.click('.view-tab[data-view="dashboard"]')
+    page.wait_for_timeout(200)
+    bars = page.locator("#metric-trend .sparkline-bar").count()
+    check("malformed history entry is dropped, valid ones render", bars == 2, f"got {bars}")
+    check("trend metric stays numeric despite the malformed entry",
+          "NaN" not in page.inner_text("#metric-trend"))
     page.click('.view-tab[data-view="controls"]')
 
     print("\n== inline status + persistence ==")
@@ -185,7 +227,6 @@ with sync_playwright() as p:
     page.select_option("#bulk-status", "in_progress")
     check("apply button names the count",
           str(shown) in page.inner_text("#bulk-apply"), page.inner_text("#bulk-apply"))
-    page.on("dialog", lambda d: d.accept())
     page.click("#bulk-apply")
     page.wait_for_timeout(200)
     applied = page.locator("#controls-tbody select.status-select.in_progress").count()
@@ -202,6 +243,54 @@ with sync_playwright() as p:
     check("filter state in querystring", "level=1" in url, url)
     level_rows = page.locator("#controls-tbody tr[data-req-id]").count()
     check("Level 1 preset shows 85", level_rows == 85, f"got {level_rows}")
+
+    print("\n== saved views ==")
+    next_prompt_text["value"] = "My Level 1 queue"
+    page.click("#save-view-btn")
+    page.wait_for_timeout(150)
+    saved_label = page.inner_text("#saved-views-list")
+    check("saved view appears in the sidebar", "My Level 1 queue" in saved_label, saved_label)
+    page.click("#clear-filters-btn")
+    page.wait_for_timeout(150)
+    check("clearing filters drops back to all 291",
+          page.locator("#controls-tbody tr[data-req-id]").count() == 291)
+    page.click(".saved-view-apply")
+    page.wait_for_timeout(150)
+    check("applying the saved view restores the filter",
+          page.locator("#controls-tbody tr[data-req-id]").count() == 85)
+    check("applying the saved view restores the URL filter state",
+          "level=1" in page.url, page.url)
+    page.click(".saved-view-delete")
+    page.wait_for_timeout(150)
+    check("deleting the saved view removes it from the sidebar",
+          "My Level 1 queue" not in page.inner_text("#saved-views-list"))
+    page.click("#clear-filters-btn")
+    page.wait_for_timeout(150)
+
+    # A hand-edited/malformed saved view must not crash applyState() or
+    # leave stray filters behind -- same validate-don't-trust discipline as
+    # every other localStorage-backed value.
+    page.evaluate("""() => {
+        localStorage.setItem('spvs_views_v1', JSON.stringify([
+            {name: 'ok view', state: {filters: {level: ['1']}, search: 'abc', sort: {key: 'reqId', dir: 'asc'}}},
+            {name: '', state: {}},
+            'not-an-object',
+            {name: 'bad filters', state: {filters: {level: 'not-an-array'}}}
+        ]));
+    }""")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    view_names = page.evaluate("""() => [...document.querySelectorAll('.saved-view-apply')].map(b => b.textContent)""")
+    check("only well-formed saved views are kept",
+          view_names == ["ok view", "bad filters"], view_names)
+    page.evaluate("""() => {
+        [...document.querySelectorAll('.saved-view-apply')].find(b => b.textContent === 'bad filters').click();
+    }""")
+    page.wait_for_timeout(150)
+    check("a saved view with a non-array filter value applies no filter for that group, not a crash",
+          page.locator("#controls-tbody tr[data-req-id]").count() == 291)
+    page.click("#clear-filters-btn")
+    page.wait_for_timeout(150)
 
     page.goto(URL + "#V3.7.17")
     page.wait_for_timeout(300)

@@ -461,6 +461,73 @@ details[open] > summary .icon.chevron {
   margin: 0;
 }
 
+/* ---------- saved views ---------- */
+
+#saved-views-group h3 button {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 5px;
+}
+
+#saved-views-group h3 button:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.saved-views-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.saved-view-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.saved-view-apply {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-view-apply:hover {
+  background: var(--elevated);
+}
+
+.saved-view-delete {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.saved-view-delete:hover {
+  color: var(--status-not_started);
+  background: var(--elevated);
+}
+
 .content {
   flex: 1;
   min-width: 0;
@@ -1302,6 +1369,23 @@ kbd {
 .metric-empty-hint {
   color: var(--text-muted);
   font-size: 12px;
+}
+
+/* ---------- progress trend sparkline ---------- */
+
+.sparkline {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 64px;
+  margin-bottom: 12px;
+}
+
+.sparkline-bar {
+  flex: 1;
+  min-width: 2px;
+  background: var(--status-implemented);
+  border-radius: 2px 2px 0 0;
 }
 
 .footer {

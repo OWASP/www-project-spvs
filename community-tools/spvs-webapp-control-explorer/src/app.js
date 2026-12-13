@@ -27,6 +27,11 @@
   var DENSITY_KEY = "spvs_density";
   var ONBOARDED_KEY = "spvs_onboarded_v1";
   var GROUPING_KEY = "spvs_grouping_v1";
+  var HISTORY_KEY = "spvs_history_v1";
+  // Generous enough to cover a long audit without the key growing forever;
+  // one entry per calendar day means this is roughly six months of history.
+  var HISTORY_MAX_ENTRIES = 180;
+  var VIEWS_KEY = "spvs_views_v1";
   var SCHEMA_VERSION = "1.0";
   // Generous for a 291-control audit (a full export is ~100 KB) and small
   // enough that a mistaken file selection fails fast instead of hanging the
@@ -199,9 +204,57 @@
     }
   }
 
+  /** Load the progress-trend history, same validate-don't-trust discipline
+   *  as loadAudits(): a malformed or hand-edited entry is dropped rather
+   *  than allowed to corrupt the sparkline with NaN/Invalid Date. */
+  function loadHistory() {
+    try {
+      var raw = window.localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (entry) {
+        return entry && typeof entry === "object" &&
+          typeof entry.date === "string" && !isNaN(new Date(entry.date).getTime()) &&
+          typeof entry.pctImplemented === "number" && !isNaN(entry.pctImplemented) &&
+          entry.counts && typeof entry.counts === "object" &&
+          STATUS_LIST.every(function (s) { return typeof entry.counts[s.key] === "number"; });
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHistory(history) {
+    try {
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (e) {
+      // Best-effort: the trend is a convenience view, and saveAudits()
+      // already surfaces the one storage warning that matters.
+    }
+  }
+
+  /** One snapshot per calendar day -- a same-day edit overwrites today's
+   *  entry rather than growing the history, so a busy audit session isn't
+   *  180 points of noise from one day. */
+  function recordHistorySnapshot() {
+    var today = new Date().toISOString().slice(0, 10);
+    var counts = computeStatusCounts();
+    var total = CONTROLS.length;
+    var pctImplemented = total ? Math.round((counts.implemented / total) * 100) : 0;
+    var history = loadHistory();
+    var idx = history.findIndex(function (h) { return h.date === today; });
+    var entry = { date: today, counts: counts, pctImplemented: pctImplemented };
+    if (idx !== -1) history[idx] = entry;
+    else history.push(entry);
+    if (history.length > HISTORY_MAX_ENTRIES) history = history.slice(history.length - HISTORY_MAX_ENTRIES);
+    saveHistory(history);
+  }
+
   function saveAudits() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(audits));
+      recordHistorySnapshot();
     } catch (e) {
       // Silence here would be the worst outcome: the user keeps auditing,
       // nothing is being saved, and they find out when they close the tab.
@@ -379,32 +432,62 @@
   // linked; the query string carries the filter state so a filtered view
   // can be. Both are read on load and written on change.
 
-  function readStateFromUrl() {
-    var params = new URLSearchParams(window.location.search);
+  /** Plain-object snapshot of filters/search/sort -- the shared shape
+   *  behind both the URL (deep links) and saved views, so the two can't
+   *  drift into two different serializations of the same state. */
+  function serializeState() {
+    var filters = {};
     Object.keys(state.filters).forEach(function (group) {
-      var raw = params.get(group);
-      if (!raw) return;
-      raw.split(",").forEach(function (value) {
-        if (value) state.filters[group].add(value);
-      });
+      if (state.filters[group].size) filters[group] = Array.from(state.filters[group]);
     });
-    var q = params.get("q");
-    if (q) state.search = q.toLowerCase();
-    var sort = params.get("sort");
-    if (sort) {
-      var parts = sort.split(":");
-      state.sort = { key: parts[0], dir: parts[1] === "desc" ? "desc" : "asc" };
+    return { filters: filters, search: state.search, sort: { key: state.sort.key, dir: state.sort.dir } };
+  }
+
+  /** The inverse of serializeState() -- treated as untrusted, same as any
+   *  other localStorage-backed value: unknown filter groups, non-string
+   *  values and a missing/malformed sort all fall back to a safe default
+   *  rather than throwing or corrupting state.filters' Sets. */
+  function applyState(data) {
+    Object.keys(state.filters).forEach(function (group) { state.filters[group].clear(); });
+    if (data && data.filters && typeof data.filters === "object") {
+      Object.keys(state.filters).forEach(function (group) {
+        var values = data.filters[group];
+        if (!Array.isArray(values)) return;
+        values.forEach(function (v) { if (typeof v === "string" && v) state.filters[group].add(v); });
+      });
+    }
+    state.search = (data && typeof data.search === "string") ? data.search : "";
+    if (data && data.sort && typeof data.sort.key === "string") {
+      state.sort = { key: data.sort.key, dir: data.sort.dir === "desc" ? "desc" : "asc" };
+    } else {
+      state.sort = { key: "reqId", dir: "asc" };
     }
   }
 
-  function writeStateToUrl() {
-    var params = new URLSearchParams();
+  function readStateFromUrl() {
+    var params = new URLSearchParams(window.location.search);
+    var data = { filters: {}, search: "", sort: null };
     Object.keys(state.filters).forEach(function (group) {
-      if (state.filters[group].size) params.set(group, Array.from(state.filters[group]).join(","));
+      var raw = params.get(group);
+      if (raw) data.filters[group] = raw.split(",").filter(Boolean);
     });
-    if (state.search) params.set("q", state.search);
-    if (state.sort.key !== "reqId" || state.sort.dir !== "asc") {
-      params.set("sort", state.sort.key + ":" + state.sort.dir);
+    var q = params.get("q");
+    if (q) data.search = q.toLowerCase();
+    var sort = params.get("sort");
+    if (sort) {
+      var parts = sort.split(":");
+      data.sort = { key: parts[0], dir: parts[1] === "desc" ? "desc" : "asc" };
+    }
+    applyState(data);
+  }
+
+  function writeStateToUrl() {
+    var data = serializeState();
+    var params = new URLSearchParams();
+    Object.keys(data.filters).forEach(function (group) { params.set(group, data.filters[group].join(",")); });
+    if (data.search) params.set("q", data.search);
+    if (data.sort.key !== "reqId" || data.sort.dir !== "asc") {
+      params.set("sort", data.sort.key + ":" + data.sort.dir);
     }
     var query = params.toString();
     var hash = state.openReqId ? "#" + state.openReqId : "";
@@ -816,6 +899,35 @@
     });
   }
 
+  // Metric 7: Progress Trend -- % implemented per day, from this browser's own history.
+  function renderTrendMetric() {
+    var body = metricBody("metric-trend");
+    var history = loadHistory();
+    if (history.length < 2) {
+      body.appendChild(el("p", {
+        class: "metric-empty-hint",
+        text: "Keep auditing on different days to build a trend -- one snapshot isn't one yet."
+      }));
+      return;
+    }
+    var sparkline = el("div", { class: "sparkline" });
+    history.forEach(function (entry) {
+      sparkline.appendChild(el("div", {
+        class: "sparkline-bar",
+        styles: { height: Math.max(2, entry.pctImplemented) + "%" },
+        title: entry.date + ": " + entry.pctImplemented + "% implemented"
+      }));
+    });
+    body.appendChild(sparkline);
+    var first = history[0], last = history[history.length - 1];
+    var delta = last.pctImplemented - first.pctImplemented;
+    var deltaText = (delta > 0 ? "+" : "") + delta + "% since " + first.date;
+    body.appendChild(el("div", {
+      class: "stat-caption",
+      text: last.pctImplemented + "% implemented today (" + deltaText + ")"
+    }));
+  }
+
   function renderDashboard() {
     renderOverallMetric();
     renderStageMetric();
@@ -823,6 +935,7 @@
     renderTagsMetric();
     renderDocsMetric();
     renderFreshnessMetric();
+    renderTrendMetric();
   }
 
   function wireTabs() {
@@ -1053,6 +1166,78 @@
     Object.keys(state.filters).forEach(function (k) { state.filters[k].clear(); });
     state.search = "";
     document.getElementById("search-input").value = "";
+  }
+
+  /** A named bookmark of serializeState()'s shape -- validated the same way
+   *  as any other localStorage-backed value on the way back in. applyState()
+   *  does its own per-field validation, so a saved view only needs to be
+   *  an object with a usable name here. */
+  function loadViews() {
+    try {
+      var raw = window.localStorage.getItem(VIEWS_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(function (v) { return v && typeof v === "object" && typeof v.name === "string" && v.name.trim(); })
+        .map(function (v) { return { name: v.name.trim(), state: (v.state && typeof v.state === "object") ? v.state : {} }; });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveViews(views) {
+    try {
+      window.localStorage.setItem(VIEWS_KEY, JSON.stringify(views));
+    } catch (e) {
+      // Best-effort, same as saveHistory(): a saved view is a convenience,
+      // not audit data.
+    }
+  }
+
+  function renderSavedViews() {
+    var container = document.getElementById("saved-views-list");
+    clear(container);
+    var views = loadViews();
+    if (!views.length) {
+      container.appendChild(el("p", {
+        class: "filter-empty-hint",
+        text: "Save a filter/search/sort combination to come back to it."
+      }));
+      return;
+    }
+    views.forEach(function (view, index) {
+      var applyBtn = el("button", { class: "saved-view-apply", type: "button", title: "Apply \"" + view.name + "\"", text: view.name });
+      applyBtn.addEventListener("click", function () {
+        applyState(view.state);
+        document.getElementById("search-input").value = state.search;
+        render();
+      });
+      var deleteBtn = el("button", {
+        class: "saved-view-delete", type: "button",
+        "aria-label": "Delete saved view " + view.name, title: "Delete", text: "×"
+      });
+      deleteBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var remaining = loadViews();
+        remaining.splice(index, 1);
+        saveViews(remaining);
+        renderSavedViews();
+      });
+      container.appendChild(el("div", { class: "saved-view-row" }, [applyBtn, deleteBtn]));
+    });
+  }
+
+  function wireSavedViews() {
+    document.getElementById("save-view-btn").addEventListener("click", function () {
+      var name = window.prompt("Name this view:");
+      if (!name || !name.trim()) return;
+      var views = loadViews();
+      views.push({ name: name.trim(), state: serializeState() });
+      saveViews(views);
+      renderSavedViews();
+    });
+    renderSavedViews();
   }
 
   function wireClearFilters() {
@@ -1498,6 +1683,7 @@
     wireSort();
     wireColumnFilters();
     wireClearFilters();
+    wireSavedViews();
     wireExportMenu();
     wireImport();
     wireBulkEdit();
