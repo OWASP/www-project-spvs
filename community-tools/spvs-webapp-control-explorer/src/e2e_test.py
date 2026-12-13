@@ -612,6 +612,52 @@ with sync_playwright() as p:
     check("external link has rel=noopener",
           "noopener" in (page.get_attribute("#detail-evidence-link", "rel") or ""))
 
+    print("\n== notes auto-linkify ==")
+    page.evaluate("""() => {
+        const a = JSON.parse(localStorage.getItem('spvs_audit_v1'));
+        a['V1.1.3'] = {status:'not_started', notes:'Confirmed with vendor, see https://vendor.example.com/soc2 for the report.',
+                       owner:'', evidenceLink:'', userTags:[], lastReviewed:null};
+        a['V1.1.4'] = {status:'not_started', notes:'javascript:alert(1) is not an http(s) link',
+                       owner:'', evidenceLink:'', userTags:[], lastReviewed:null};
+        a['V1.1.5'] = {status:'not_started', notes:'No links in this note at all.',
+                       owner:'', evidenceLink:'', userTags:[], lastReviewed:null};
+        localStorage.setItem('spvs_audit_v1', JSON.stringify(a));
+    }""")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    page.goto(URL + "#V1.1.3")
+    page.wait_for_timeout(300)
+    check("preview shows for a note containing a bare URL",
+          not page.locator("#detail-notes-preview").is_hidden())
+    preview_href = page.get_attribute("#detail-notes-preview a", "href")
+    check("the URL substring becomes a real http(s) link",
+          preview_href == "https://vendor.example.com/soc2", preview_href)
+    check("surrounding note text is preserved around the link",
+          "Confirmed with vendor" in page.inner_text("#detail-notes-preview") and
+          "for the report" in page.inner_text("#detail-notes-preview"))
+    check("linkified anchor carries rel=noopener",
+          "noopener" in (page.get_attribute("#detail-notes-preview a", "rel") or ""))
+
+    page.goto(URL + "#V1.1.4")
+    page.wait_for_timeout(300)
+    check("a javascript: scheme is not linkified (no http(s) match at all)",
+          page.locator("#detail-notes-preview").is_hidden())
+
+    page.goto(URL + "#V1.1.5")
+    page.wait_for_timeout(300)
+    check("a note with no URL shows no preview",
+          page.locator("#detail-notes-preview").is_hidden())
+
+    # Typing a URL live should linkify without a reload.
+    page.fill("#detail-notes", "see https://example.org/evidence now")
+    page.wait_for_timeout(150)
+    check("typing a URL linkifies live",
+          not page.locator("#detail-notes-preview").is_hidden())
+    live_href = page.get_attribute("#detail-notes-preview a", "href")
+    check("live-typed URL is the one linked", live_href == "https://example.org/evidence", live_href)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(150)
+
     print("\n== compliance crosswalks ==")
     page.goto(URL)
     page.wait_for_selector("#controls-tbody tr")
