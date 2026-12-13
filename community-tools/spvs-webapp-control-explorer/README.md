@@ -44,8 +44,9 @@ keystroke, and only the interesting ones need the panel.
 
 **3. Use the status dropdown in the row** for one-off changes, and
 **Set all shown to** for a whole filtered group — filter to a sub-category
-you know doesn't apply, set it to Not Applicable in one action. It asks
-before overwriting, because there's no undo.
+you know doesn't apply, set it to Not Applicable in one action. It applies
+immediately, with a few seconds to **Undo** in a toast at the bottom of
+the screen; after that it's final, same as any other status change.
 
 **4. Record evidence as you go.** The Evidence/Link field turns into a
 clickable link for `http(s)` URLs. Notes are where the reasoning lives —
@@ -132,8 +133,9 @@ everything you filled in by hand alone.
   covers 210. A control with no mapping says "no published mapping"
   rather than showing a blank, since a blank reads as missing data.
 - **Inline status + bulk edit** — set a control's status straight from its
-  row, or apply one status to every row currently shown (with a
-  confirmation, since there's no undo).
+  row, or apply one status to every row currently shown. Either way shows
+  a toast confirming what changed; a bulk edit's toast includes an Undo
+  for a few seconds.
 - **Keyboard-first** — `/` search, `j`/`k` navigate, `1`-`4` set status,
   `Enter` open, `Esc` close, `?` for the list. Rows are focusable and the
   detail panel traps and restores focus, so the whole tool is usable

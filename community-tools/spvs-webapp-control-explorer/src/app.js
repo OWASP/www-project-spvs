@@ -950,11 +950,45 @@
     });
   }
 
+  // ---------- toast ----------
+
+  var toastTimer = null;
+
+  /** A small bottom-of-screen confirmation, optionally with one action
+   *  button (used for Undo). Replaces this file's own text with
+   *  .textContent only, same as everywhere else; calling this again before
+   *  the previous toast's timer fires simply replaces it. */
+  function showToast(message, actionLabel, actionFn, duration) {
+    var container = document.getElementById("toast-container");
+    if (toastTimer) { window.clearTimeout(toastTimer); toastTimer = null; }
+    clear(container);
+    var toast = el("div", { class: "toast" }, [el("span", { text: message })]);
+    if (actionLabel && actionFn) {
+      var btn = el("button", { class: "toast-action", type: "button", text: actionLabel });
+      btn.addEventListener("click", function () {
+        window.clearTimeout(toastTimer);
+        toastTimer = null;
+        container.hidden = true;
+        clear(container);
+        actionFn();
+      });
+      toast.appendChild(btn);
+    }
+    container.appendChild(toast);
+    container.hidden = false;
+    toastTimer = window.setTimeout(function () {
+      container.hidden = true;
+      clear(container);
+      toastTimer = null;
+    }, duration || 2500);
+  }
+
   // ---------- status changes ----------
 
   function applyStatus(reqId, status) {
     if (!VALID_STATUSES[status]) return;
     setAudit(reqId, { status: status, lastReviewed: new Date().toISOString() });
+    showToast(reqId + " set to " + STATUS_LABELS[status]);
   }
 
   function updateBulkBar() {
@@ -973,14 +1007,37 @@
     apply.addEventListener("click", function () {
       var status = select.value;
       if (!VALID_STATUSES[status] || !visibleRows.length) return;
-      // Bulk edits are the one action here that can destroy a lot of work
-      // in one click, and there is no undo, so it asks first.
-      var message = "Set " + visibleRows.length + " shown control(s) to \"" + STATUS_LABELS[status] +
-        "\"?\n\nThis overwrites their current status and cannot be undone.";
-      if (!window.confirm(message)) return;
-      visibleRows.forEach(function (row) { applyStatus(row.control.reqId, status); });
+      // Snapshot every row's record before changing it: setAudit() never
+      // mutates the existing record in place, it swaps in a whole new
+      // object, so these references stay exactly as they were. A control
+      // never touched before has no key in `audits` at all (getAudit()
+      // falls back to emptyAudit() without adding one) -- undo has to
+      // delete the key rather than write a default record back, or it
+      // would leave the store less sparse than it started.
+      var previous = visibleRows.map(function (row) {
+        var reqId = row.control.reqId;
+        return {
+          reqId: reqId,
+          record: getAudit(reqId),
+          hadRecord: Object.prototype.hasOwnProperty.call(audits, reqId)
+        };
+      });
+      previous.forEach(function (p) { applyStatus(p.reqId, status); });
       select.value = "";
       render();
+      showToast(
+        "Set " + previous.length + " control(s) to \"" + STATUS_LABELS[status] + "\"",
+        "Undo",
+        function () {
+          previous.forEach(function (p) {
+            if (p.hadRecord) audits[p.reqId] = p.record;
+            else delete audits[p.reqId];
+          });
+          saveAudits();
+          render();
+        },
+        8000
+      );
     });
   }
 

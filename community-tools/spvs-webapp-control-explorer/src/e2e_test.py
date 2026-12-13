@@ -227,6 +227,32 @@ with sync_playwright() as p:
     page.select_option("#bulk-status", "in_progress")
     check("apply button names the count",
           str(shown) in page.inner_text("#bulk-apply"), page.inner_text("#bulk-apply"))
+    before_bulk = page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")
+    page.click("#bulk-apply")
+    page.wait_for_timeout(200)
+    applied = page.locator("#controls-tbody select.status-select.in_progress").count()
+    check("bulk apply hit every shown row (no confirm dialog blocking it)", applied == shown, f"{applied} of {shown}")
+    check("bulk apply shows an undo toast",
+          "Undo" in page.inner_text("#toast-container"), page.inner_text("#toast-container"))
+    page.click(".toast-action")
+    page.wait_for_timeout(150)
+    after_undo = page.evaluate("() => JSON.parse(localStorage.getItem('spvs_audit_v1'))")
+    check("undo restores every row's previous record",
+          after_undo == before_bulk, "records differ after undo")
+    check("toast clears itself after undo",
+          page.locator("#toast-container").is_hidden())
+
+    # Re-apply for real, since later sections assume these rows went
+    # in_progress; also covers a single status change's plain toast
+    # (no action button, since there's nothing to undo to show).
+    single_first = page.locator("#controls-tbody tr[data-req-id]").first
+    single_id = single_first.get_attribute("data-req-id")
+    single_first.locator("select.status-select").select_option("in_progress")
+    page.wait_for_timeout(150)
+    toast_text = page.inner_text("#toast-container")
+    check("single status change shows a plain toast naming the control",
+          single_id in toast_text and "Undo" not in toast_text, toast_text)
+    page.select_option("#bulk-status", "in_progress")
     page.click("#bulk-apply")
     page.wait_for_timeout(200)
     applied = page.locator("#controls-tbody select.status-select.in_progress").count()
