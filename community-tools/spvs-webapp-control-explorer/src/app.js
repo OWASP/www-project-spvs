@@ -1510,6 +1510,22 @@
     URL.revokeObjectURL(url);
   }
 
+  // Named so the command palette can call the same three actions the
+  // export menu's own click handlers trigger, instead of duplicating them.
+  function exportJson() {
+    downloadFile("spvs-audit-export.json", JSON.stringify(buildExportPayload(), null, 2), "application/json");
+  }
+
+  function exportCsv() {
+    downloadFile("spvs-audit-export.csv", buildCsv(), "text/csv");
+  }
+
+  function exportMarkdown() {
+    downloadFile("spvs-audit-report.md", buildMarkdown(), "text/markdown");
+  }
+
+  var EXPORT_ACTIONS = { json: exportJson, csv: exportCsv, md: exportMarkdown };
+
   function wireExportMenu() {
     var btn = document.getElementById("export-btn");
     var menu = document.getElementById("export-menu");
@@ -1530,16 +1546,140 @@
 
     menu.querySelectorAll("[data-export]").forEach(function (item) {
       item.addEventListener("click", function () {
-        var kind = item.getAttribute("data-export");
-        if (kind === "json") {
-          downloadFile("spvs-audit-export.json", JSON.stringify(buildExportPayload(), null, 2), "application/json");
-        } else if (kind === "csv") {
-          downloadFile("spvs-audit-export.csv", buildCsv(), "text/csv");
-        } else {
-          downloadFile("spvs-audit-report.md", buildMarkdown(), "text/markdown");
-        }
+        EXPORT_ACTIONS[item.getAttribute("data-export")]();
         closeMenu();
       });
+    });
+  }
+
+  // ---------- command palette ----------
+
+  // Fixed commands the palette can run, beyond jumping to a control.
+  // Reuses each control's own button/toggle rather than duplicating its
+  // logic, so the palette can never drift from what the UI itself does.
+  var COMMAND_LIST = [
+    { label: "Export JSON (re-importable backup)", run: exportJson },
+    { label: "Export CSV (spreadsheet)", run: exportCsv },
+    { label: "Export Markdown (report)", run: exportMarkdown },
+    { label: "Toggle light/dark theme", run: function () { document.getElementById("theme-toggle").click(); } },
+    { label: "Toggle row density", run: function () { document.getElementById("density-toggle").click(); } },
+    { label: "Toggle grouping by stage", run: function () { document.getElementById("grouping-toggle").click(); } },
+    { label: "Clear all filters", run: function () { document.getElementById("clear-filters-btn").click(); } },
+    { label: "Quick view: Level 1 only", run: function () { document.getElementById("preset-level1").click(); } },
+    { label: "Quick view: Unfinished only", run: function () { document.getElementById("preset-gaps").click(); } }
+  ];
+
+  var paletteResults = [];
+  var paletteActiveIndex = -1;
+
+  /** Empty query shows the fixed commands (291 unsorted controls would be
+   *  noise); a non-empty query substring-matches both, same philosophy as
+   *  the main search box's matchesSearch(). */
+  function computePaletteResults(query) {
+    var q = query.trim().toLowerCase();
+    if (!q) return COMMAND_LIST.map(function (cmd) { return { type: "command", command: cmd }; });
+    var results = [];
+    CONTROLS.forEach(function (c) {
+      if ((c.reqId + " " + c.reqName).toLowerCase().indexOf(q) !== -1) {
+        results.push({ type: "control", control: c });
+      }
+    });
+    COMMAND_LIST.forEach(function (cmd) {
+      if (cmd.label.toLowerCase().indexOf(q) !== -1) results.push({ type: "command", command: cmd });
+    });
+    return results.slice(0, 40);
+  }
+
+  function updatePaletteActive() {
+    var items = document.querySelectorAll(".command-palette-item");
+    items.forEach(function (node, i) { node.classList.toggle("active", i === paletteActiveIndex); });
+    if (paletteActiveIndex >= 0 && items[paletteActiveIndex]) {
+      items[paletteActiveIndex].scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function renderPaletteResults(results) {
+    var container = document.getElementById("command-palette-results");
+    clear(container);
+    paletteResults = results;
+    paletteActiveIndex = results.length ? 0 : -1;
+    if (!results.length) {
+      container.appendChild(el("p", { class: "command-palette-empty", text: "No matches." }));
+      return;
+    }
+    results.forEach(function (r, i) {
+      var item = r.type === "control"
+        ? el("button", { class: "command-palette-item", type: "button" }, [
+            el("span", { class: "command-palette-item-reqid", text: r.control.reqId }),
+            el("span", { class: "command-palette-item-label", text: r.control.reqName })
+          ])
+        : el("button", { class: "command-palette-item", type: "button" }, [
+            el("span", { class: "command-palette-item-label", text: r.command.label })
+          ]);
+      if (i === 0) item.classList.add("active");
+      item.addEventListener("click", function () { runPaletteResult(r); });
+      container.appendChild(item);
+    });
+  }
+
+  function runPaletteResult(r) {
+    closeCommandPalette();
+    if (r.type === "control") openControl(r.control.reqId);
+    else r.command.run();
+  }
+
+  function openCommandPalette() {
+    var input = document.getElementById("command-palette-input");
+    input.value = "";
+    renderPaletteResults(computePaletteResults(""));
+    document.getElementById("command-palette").hidden = false;
+    document.getElementById("command-palette-backdrop").classList.add("open");
+    input.focus();
+  }
+
+  function closeCommandPalette() {
+    document.getElementById("command-palette").hidden = true;
+    document.getElementById("command-palette-backdrop").classList.remove("open");
+  }
+
+  function wireCommandPalette() {
+    var input = document.getElementById("command-palette-input");
+    input.addEventListener("input", function () {
+      renderPaletteResults(computePaletteResults(input.value));
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (paletteResults.length) paletteActiveIndex = Math.min(paletteResults.length - 1, paletteActiveIndex + 1);
+        updatePaletteActive();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (paletteResults.length) paletteActiveIndex = Math.max(0, paletteActiveIndex - 1);
+        updatePaletteActive();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (paletteActiveIndex >= 0 && paletteResults[paletteActiveIndex]) runPaletteResult(paletteResults[paletteActiveIndex]);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeCommandPalette();
+      }
+    });
+    document.getElementById("command-palette").addEventListener("keydown", function (e) { trapFocus(this, e); });
+    document.getElementById("command-palette-backdrop").addEventListener("click", closeCommandPalette);
+
+    // Cmd/Ctrl+K must work from anywhere, including while typing in a
+    // field -- that's the point of a command palette -- so this bypasses
+    // the isTypingTarget() guard wireKeyboard() uses for its own shortcuts.
+    document.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || (e.key !== "k" && e.key !== "K")) return;
+      e.preventDefault();
+      if (!document.getElementById("command-palette").hidden) { closeCommandPalette(); return; }
+      // Don't stack this on top of another modal that already has focus.
+      if (state.openReqId || !document.getElementById("shortcuts-dialog").hidden ||
+          !document.getElementById("import-diff-dialog").hidden) {
+        return;
+      }
+      openCommandPalette();
     });
   }
 
@@ -1829,6 +1969,7 @@
     wireExportMenu();
     wireImport();
     wireImportDiff();
+    wireCommandPalette();
     wireBulkEdit();
     wireDetailForm();
     wireTabs();

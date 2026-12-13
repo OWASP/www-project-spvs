@@ -137,9 +137,13 @@ everything you filled in by hand alone.
   a toast confirming what changed; a bulk edit's toast includes an Undo
   for a few seconds.
 - **Keyboard-first** — `/` search, `j`/`k` navigate, `1`-`4` set status,
-  `Enter` open, `Esc` close, `?` for the list. Rows are focusable and the
-  detail panel traps and restores focus, so the whole tool is usable
-  without a mouse.
+  `Enter` open, `Esc` close, `?` for the list, `Ctrl`/`Cmd`+`K` for the
+  command palette. Rows are focusable and the detail panel traps and
+  restores focus, so the whole tool is usable without a mouse.
+- **Command palette** — `Ctrl`/`Cmd`+`K` opens a jump-to-control-or-command
+  box: type a req ID or name to open it directly, or run an action
+  (export, toggle theme/density/grouping, a Quick view) without leaving
+  the keyboard.
 - **Density toggle** — compact roughly triples the rows on screen by
   clamping the long text columns to two lines.
 - **Deep links** — the URL carries the current filters, search and sort,

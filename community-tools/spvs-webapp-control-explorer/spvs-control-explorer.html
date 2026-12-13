@@ -370,6 +370,15 @@
   </div>
 </aside>
 
+<div id="command-palette-backdrop" class="drawer-backdrop"></div>
+<div id="command-palette" class="command-palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
+  <div class="command-palette-input-wrap">
+    <svg class="icon search-icon"><use href="#icon-search"/></svg>
+    <input type="text" id="command-palette-input" placeholder="Jump to a control or run a command..." autocomplete="off">
+  </div>
+  <div id="command-palette-results" class="command-palette-results"></div>
+</div>
+
 <div id="import-diff-backdrop" class="drawer-backdrop"></div>
 <div id="import-diff-dialog" class="shortcuts-dialog import-diff-dialog" role="dialog" aria-modal="true"
      aria-labelledby="import-diff-title" hidden>
@@ -397,6 +406,7 @@
     </button>
   </div>
   <dl class="shortcuts-list">
+    <dt><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd> <kbd>K</kbd></dt><dd>Open the command palette</dd>
     <dt><kbd>/</kbd></dt><dd>Focus the search box</dd>
     <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>Move down / up the control list</dd>
     <dt><kbd>Enter</kbd></dt><dd>Open the focused control</dd>
