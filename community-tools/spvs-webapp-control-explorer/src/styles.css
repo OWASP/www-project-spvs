@@ -1466,6 +1466,15 @@ kbd {
   box-shadow: 0 20px 50px -16px var(--shadow);
 }
 
+/* Progress Trend is the 7th card in a 3-up grid -- left on its own, it'd
+   strand column 1 with an extra row while columns 2-3 sit empty. Spanning
+   every current column (however many there are at a given width) turns it
+   into a full-width footer row instead, so the grid above it stays evenly
+   filled. */
+.metric-card--wide {
+  grid-column: 1 / -1;
+}
+
 .metric-card h3 {
   display: flex;
   align-items: center;
