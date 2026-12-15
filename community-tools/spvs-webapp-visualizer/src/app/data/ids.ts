@@ -40,7 +40,7 @@ export function compareIds(a: string, b: string): number {
  *
  * Used for `tags` and all three framework mappings, which share this
  * format. De-duplication matters because a repeated mapping would
- * otherwise double-count a control in a Sankey ribbon.
+ * otherwise double-count a control in any view that sums by mapped value.
  */
 export function splitMulti(value: string | undefined | null): string[] {
   if (!value) return [];
