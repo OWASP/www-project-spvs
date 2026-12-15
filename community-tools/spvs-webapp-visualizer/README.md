@@ -138,11 +138,52 @@ no empty state anywhere. Uploading a workbook recolours them.
 Views 6, 9 and 10 describe the standard itself, so an assessment does not
 change them.
 
+**2. Zoomable sunburst** — the same stage/sub-category/control hierarchy
+as a zoomable wheel instead of the control web's flat view, for drilling
+into one branch rather than taking in all 291 controls at once.
+
+![Zoomable sunburst with an assessment loaded, zoomed into one stage](screenshots/zoomable-sunburst.png)
+
+**3. Subway map** — the standard's 48 sub-categories as stops along five
+stage lines, read in pipeline order rather than radially.
+
+![Subway map: 48 stops along five stage lines, completion ring per stop](screenshots/subway-map.png)
+
+**5. Density heatmap** — a 48 (sub-category) by 3 (level) grid, shaded
+darker where more controls land. A question about the standard itself,
+not your team, until an assessment adds a completion column.
+
+![Density heatmap: 48 by 3 counts, with a completion column](screenshots/density-heatmap.png)
+
+**6. Framework lookup** — a search tool rather than a chart: type an
+external NIST 800-53, SSDF or CI/CD Top 10 identifier and get the SPVS
+controls it corresponds to, in either direction.
+
+![Framework lookup: an external identifier matched to SPVS controls](screenshots/framework-lookup.png)
+
 **7. Gap radar** — which stages are furthest from the target, at each of
 the three cumulative target levels. The chart and the table carry the same
 numbers, so the view is readable either way.
 
 ![Gap radar: completion by stage at each target level](screenshots/gap-radar.png)
+
+**8. Matrix** — the standard as a spreadsheet, stage across the columns
+and sub-category down the rows, built for an unguided scan rather than
+any pre-built question.
+
+![Matrix: all 291 controls by stage and sub-category, coloured by status](screenshots/matrix.png)
+
+**9. Scope diff** — what a higher target level adds and a lower one
+drops, compared directly. One of the few views that works with zero
+data, since it compares the standard against itself.
+
+![Scope diff: what changes between a target of L1 and L2](screenshots/scope-diff.png)
+
+**10. Version history** — a stacked bar per SPVS version, plus a table of
+every control renumbered since an earlier version, so a control that
+moved number doesn't look like it vanished.
+
+![Version history: controls by source version, with a renumbering table](screenshots/version-history.png)
 
 **11. Attack replay** — an attack walked step by step, each step naming
 the controls that would prevent, detect or limit it. The scenarios are
@@ -229,6 +270,24 @@ Two parsing rules worth knowing:
 | 2 | All 11 views rendering real data | **done** |
 | 3 | Global filters, shared detail panel, in-place editing | next |
 | 4 | SVG/PNG export, keyboard navigation, accessibility audit | |
+
+## Maintenance
+
+`screenshots/*.png` are generated. After a visual change, regenerate all
+eleven with:
+
+```bash
+cd community-tools/spvs-webapp-visualizer/src
+npm run build
+npx playwright install chromium   # once
+npm run screenshot
+```
+
+[`build/screenshot.mjs`](src/build/screenshot.mjs) drives a real build of
+the app with Playwright and a synthetic, deterministically-seeded audit
+workbook, so a reshoot reproduces the same picture rather than a new
+random one. Control web is shot first, with nothing loaded; the other
+ten are shot after the fake workbook is uploaded.
 
 ## Licence and attribution
 
