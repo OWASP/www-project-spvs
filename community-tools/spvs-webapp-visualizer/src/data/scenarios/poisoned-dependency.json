@@ -1,0 +1,39 @@
+{
+  "id": "poisoned-dependency",
+  "title": "Poisoned dependency",
+  "status": "draft",
+  "note": "Written for this tool as an illustration. Not OWASP SPVS content.",
+  "steps": [
+    {
+      "stageId": "V2",
+      "action": "An attacker publishes a package to a public registry whose name is a near-miss for one the team already uses, and waits for a typo or a careless upgrade.",
+      "controls": [
+        { "id": "V2.6.1", "effect": "prevent", "why": "Fetching only from organization-approved sources means the look-alike on the public registry is never reachable." },
+        { "id": "V2.6.3", "effect": "prevent", "why": "Pinning to exact versions in a lockfile means an upgrade is a deliberate, reviewable change rather than something that happens on the next build." }
+      ]
+    },
+    {
+      "stageId": "V3",
+      "action": "A CI build resolves the dependency tree and pulls the attacker's package, whose install script runs with the build's privileges.",
+      "controls": [
+        { "id": "V3.3.3", "effect": "prevent", "why": "Restricting retrieval to approved registries stops the resolution reaching the attacker's package at all." },
+        { "id": "V3.4.1", "effect": "limit", "why": "Credentials held in a secrets manager rather than hard-coded limit what the install script can read out of the build environment." }
+      ]
+    },
+    {
+      "stageId": "V3",
+      "action": "The malicious install script modifies the build output, so the artifact that leaves CI is not the one the source produces.",
+      "controls": [
+        { "id": "V3.13.2", "effect": "detect", "why": "Validating artifact checksums before deployment catches an artifact that no longer matches what was built." }
+      ]
+    },
+    {
+      "stageId": "V5",
+      "action": "The tampered artifact reaches production and begins making outbound connections that the pipeline has never made before.",
+      "controls": [
+        { "id": "V5.4.1", "effect": "detect", "why": "Real-time monitoring that detects anomalies is what surfaces pipeline behaviour that has no precedent." },
+        { "id": "V5.4.2", "effect": "detect", "why": "Routine human review catches the anomalies automated detection did not flag." }
+      ]
+    }
+  ]
+}
