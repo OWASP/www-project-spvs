@@ -77,8 +77,8 @@ consumes the same `schema_version: "1.0"` report, so a full Level 1
 assessment can run end to end:
 
 ```
-  1. SCOPE      Filter to Level 1. 85 controls is an audit;
-                291 is a research project.
+  1. SCOPE      Filter to Level 1 (85 of the 291 controls in SPVS 2.0)
+                for a first assessment.
 
   2. AUTOMATE   Run the CLI against your repo. Minutes, not days, for
                 every control an API can actually answer.
