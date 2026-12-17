@@ -36,6 +36,9 @@ are not.
   here.
 - **Found a bug, or a control one of these tools gets wrong?** Open an
   issue. That's the most useful thing you can send us.
+- **Found a security vulnerability in one of these tools?** Report it
+  privately as described in [`SECURITY.md`](../SECURITY.md) instead of
+  opening a public issue.
 - **Think a tool should check something it doesn't?** Open an issue
   describing the control and how you'd verify it. If it's automatable,
   we want it.
