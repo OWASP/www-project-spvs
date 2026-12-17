@@ -113,7 +113,8 @@ tool is built the way it is before you fork it.
 
 ## Disclaimer
 
-These tools are unofficial and are **not** an OWASP-endorsed
-certification, audit, or compliance attestation. Output from any of them
-is evidence toward a self-assessment, not a guarantee of compliance, and
-no result here should be represented as an OWASP finding.
+These tools are reference implementations maintained by the SPVS project.
+They are **not** an OWASP-endorsed certification, audit, or compliance
+attestation. Output from any of them is evidence toward a
+self-assessment, not a guarantee of compliance, and no result here should
+be represented as an OWASP finding.
