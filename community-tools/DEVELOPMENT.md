@@ -163,7 +163,7 @@ Worth a deliberate check whenever you touch code here:
   use `textContent`/DOM APIs for anything that includes user- or
   API-sourced text. This is what keeps free-form audit notes/tags safe to
   render without risking DOM-based XSS.
-- Pin new dependencies to a version range from the official package
+- Pin new dependencies to an exact version from the official package
   registry (PyPI, npm) -- never a raw URL or VCS reference.
 - If a tool accepts a user-supplied URL/hostname (like a GitHub Enterprise
   Server base URL), note in a comment why it isn't an SSRF risk in this
