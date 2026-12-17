@@ -1,6 +1,6 @@
 # Development Conventions
 
-How code in `community-tools/` is written, documented, and dependency-vetted.
+How code in `toolkit/` is written, documented, and dependency-vetted.
 These are researched, widely-used conventions (PEP 8/257, Google-style
 docstrings, JSDoc) rather than anything invented for this repo -- the goal
 is code that reads the same way regardless of which tool or contributor
@@ -18,6 +18,8 @@ meet the SPVS 2.0 Level 1 dependency controls:
 - Versions are pinned exactly in the manifest or a lockfile (V2.6.3), and
   installs use the lockfile as written (V3.1.7).
 - Every change is scanned for known vulnerabilities before merge (V3.7.4).
+  No tool here has dependencies yet, so there is no scanning workflow in the
+  repository today; it lands with the first tool that needs one.
 
 Before adding a dependency, check it against the V2.6.5 risk signals
 (install scripts, low maintainer count, a recent maintainer or ownership
@@ -41,15 +43,14 @@ Document every dependency with a one-line comment in its `requirements.txt`
 
 ```
 # PyYAML: parses workflow YAML structurally for the interpolation/lockfile
-# heuristic checks, instead of fragile raw-text scanning. Actively
-# maintained -- 6.0.4 released days before this was written.
-PyYAML>=6.0
+# heuristic checks, instead of fragile raw-text scanning.
+PyYAML==6.0.4
 ```
 
-If a dependency stops meeting this bar later, that's a legitimate reason to
-replace it -- see `spvs-xlsx-audit-workbook`'s switch from openpyxl (no release
-since mid-2024) to XlsxWriter for a worked example, including how to verify
-the replacement didn't change behavior.
+If a dependency stops meeting this bar later, open an issue. Replacement
+is one option -- see `spvs-xlsx-audit-workbook`'s switch from openpyxl (no
+release since mid-2024) to XlsxWriter for a worked example, including how
+to verify the replacement didn't change behavior.
 
 ## Python style
 
@@ -131,7 +132,7 @@ For any `SKILL.md` in this repo:
 
 ## File layout
 
-- Every tool is one folder directly under `community-tools/`, named
+- Every tool is one folder directly under `toolkit/`, named
   `spvs-<shape>-<what>` so the shape is the first thing you read:
   `spvs-cli-level1-checker/`, `spvs-skill-level1-self-assessment/`,
   `spvs-xlsx-audit-workbook/`. Someone scanning the directory should be
