@@ -9,14 +9,32 @@ you're looking at.
 ## Dependency policy
 
 Prefer the standard library. Add a third-party dependency only when it
-provides a real, hard-to-replicate win over writing it yourself (correct
-YAML/OOXML parsing, for example), and only if it's **well-supported**:
+does something that is hard to get right by hand (correct YAML/OOXML
+parsing, for example).
 
-- Multiple contributors, not a single-maintainer project if an equally
-  capable alternative with a broader team exists.
-- Commits within the last month -- not just a recent release. Check the
-  actual commit history, not just an automated score from a site like
-  Snyk (these can lag badly; verify release dates on PyPI/npm directly).
+These tools show how SPVS controls get checked, so their own dependencies
+meet the SPVS 2.0 Level 1 dependency controls:
+
+- Versions are pinned exactly in the manifest or a lockfile (V2.6.3), and
+  installs use the lockfile as written (V3.1.7).
+- Every change is scanned for known vulnerabilities before merge (V3.7.4).
+
+Before adding a dependency, check it against the V2.6.5 risk signals
+(install scripts, low maintainer count, a recent maintainer or ownership
+change, no linked source repository) and confirm that:
+
+- It is maintained: a release in the last 24 months, or maintainer
+  activity (commits, issue replies, or a security fix) in the last 12.
+  Either one passes. A small, finished library can be quiet.
+- The pinned version has no known unpatched vulnerability.
+- Its license permits use in this repository.
+
+A single-maintainer package is acceptable when no comparable alternative
+with a broader team exists. Say so in the justification comment.
+
+Re-run these checks at each SPVS release, when the tools are regenerated
+anyway. A dependency that no longer passes gets an issue, and the
+maintainers decide there whether to replace it.
 
 Document every dependency with a one-line comment in its `requirements.txt`
 (or `package.json`) explaining *why* it's there:
