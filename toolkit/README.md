@@ -1,4 +1,4 @@
-# SPVS Community Tools
+# SPVS Toolkit
 
 Reference tools, built and maintained by the OWASP SPVS project, that show
 how the controls in a released SPVS version can actually be checked,
@@ -70,39 +70,6 @@ one out and have it keep working.
 |---|---|---|
 | _Tools are added in follow-up pull requests._ | | |
 
-## The idea behind the set
-
-These are designed to compose rather than compete. Each one produces or
-consumes the same `schema_version: "1.0"` report, so a full Level 1
-assessment can run end to end:
-
-```
-  1. SCOPE      Filter to Level 1 (85 of the 291 controls in SPVS 2.0)
-                for a first assessment.
-
-  2. AUTOMATE   Run the CLI against your repo. Minutes, not days, for
-                every control an API can actually answer.
-
-  3. IMPORT     Load that report into a tracker. Those controls arrive
-                pre-filled, with the CLI's evidence attached.
-
-  4. INTERVIEW  Work through what no API can see -- the policy and
-                process controls -- without re-answering the rest.
-
-  5. TRACK      Owner, evidence and notes per control. This is the part
-                that takes weeks.
-
-  6. MONITOR    Re-run on a schedule. Settings get turned off; that is
-                most of what automation catches.
-```
-
-**If you only want one thing:** run the CLI. It is the shortest path from
-nothing to a concrete, evidenced answer about a real repository.
-
-**If your pipeline isn't on GitHub:** skip the automated steps. The
-interview and tracking tools cover the full control set with no API
-access at all.
-
 ## Building on these
 
 [`DEVELOPMENT.md`](DEVELOPMENT.md) documents the conventions these follow
@@ -110,6 +77,13 @@ access at all.
 security checklist every tool here is held to. It's written for whoever
 maintains these next, but it's also the fastest way to understand why a
 tool is built the way it is before you fork it.
+
+## License
+
+Everything in this folder, code included, is licensed under
+[CC BY-SA 4.0](../LICENSE.md) — the same license as the SPVS standard
+itself. Adaptations carry the same terms, with attribution to the OWASP
+SPVS project.
 
 ## Disclaimer
 

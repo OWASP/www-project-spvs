@@ -1,4 +1,4 @@
-# Python byte-cache and test caches, anywhere under community-tools/.
+# Python byte-cache and test caches, anywhere under toolkit/.
 #
 # Each tool also ignores these locally, but a per-tool .gitignore stops
 # working the moment that folder is renamed or checked out away: the
