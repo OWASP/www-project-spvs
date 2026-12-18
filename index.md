@@ -32,7 +32,7 @@ The incidents follow the same shape, and each one hit a different part of the pi
 
 Most teams scan dependencies but never threat model the pipeline itself. They sign artifacts but leave release governance undefined. They monitor production but not the build environment. SPVS exists because pipeline security needs end-to-end coverage, and nothing else covered the whole span.
 
-Further reading: [Pipeline Attacks Are Getting Worse](https://github.com/OWASP/www-project-spvs/blob/main/documents/PipelineAttacksAreGettingWorse.md) and [Why We Created OWASP SPVS](https://github.com/OWASP/www-project-spvs/blob/main/documents/WhyWeCreatedOWASPSPVS-Farshad.md).
+Further reading: [Pipeline Attacks Are Getting Worse](https://github.com/OWASP/www-project-spvs/blob/main/docs/articles/pipeline-attacks-are-getting-worse.md) and [Why We Created OWASP SPVS](https://github.com/OWASP/www-project-spvs/blob/main/docs/articles/why-we-created-spvs.md).
 
 ## SPVS 2.0 at a Glance
 
@@ -114,7 +114,7 @@ Supply chain security has no shortage of frameworks. Each addresses a real probl
 
 They compose. Use SLSA for build provenance (it aligns with the SPVS Integrate and Release stages), S2C2F for dependency management (feeding Develop and Integrate), SCVS for component inventory and supplier evaluation, SCITT where you need auditable supply chain records, C-SCRM for enterprise governance — and SPVS to verify the pipeline end to end. You do not have to pick one.
 
-The longer comparison is in [SPVS vs. Other Supply Chain Frameworks](https://github.com/OWASP/www-project-spvs/blob/main/documents/owasp-spvs-vs-supply-chain-frameworks.md).
+The longer comparison is in [SPVS vs. Other Supply Chain Frameworks](https://github.com/OWASP/www-project-spvs/blob/main/docs/comparison.md).
 
 ## Releases
 
