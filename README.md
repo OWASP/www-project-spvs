@@ -19,7 +19,7 @@ Built on a **multi-tiered maturity model**, SPVS allows teams to start with **ba
 
 By embedding security at every phase and continuously validating controls, SPVS transforms traditional software pipelines into **secure, resilient, and compliant systems**. It provides a **standardized, measurable approach** for organizations to **design, implement, and sustain secure pipelines**, serving as a **critical enabler** of long-term DevSecOps success.
 
-- [SPVS Official OWASP Web Page](https://owasp.org/www-project-spvs/)
+- [SPVS Official OWASP Web Page](https://owasp.org/projects/secure-pipeline-verification-standard-spvs)
 - [Join us on Slack @ #owasp-spvs](https://owasp.slack.com/archives/C0AQW879656)
 - Found a bug or have an idea? [Log an issue](https://github.com/OWASP/www-project-spvs/issues) or [open a Pull Request](https://github.com/OWASP/www-project-spvs/pulls)
 
@@ -31,7 +31,7 @@ Why did the CI job take a coffee break? -> Too many Java exceptions!
 
 ## Table of Contents
 
-- [Getting Started](#check-out-spvs-16)
+- [Getting Started](#check-out-spvs-20)
 - [How To Reference SPVS Requirements](#how-to-reference-spvs-requirements)
 - [Goal](#goal)
 - [Key Aspects of the SPVS Guide](#key-aspects-of-the-spvs-guide)

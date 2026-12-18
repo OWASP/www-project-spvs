@@ -2,6 +2,42 @@
 
 Thank you for your interest in contributing to SPVS. We welcome all contributions and appreciate your efforts to improve the standard.
 
+## Repository Layout
+
+| Path | What it is |
+|---|---|
+| `1.0/`, `1.5/`, `1.6/`, `2.0/` | Released editions: requirements CSV, release notes, how-to, categories overview. `2.0/` is current. |
+| `community-controls/` | Staging file for proposed new controls. Start here for a new control. |
+| `documents/` | Articles, talks, and framework comparisons. |
+| `assets/images/` | Banners and logos. |
+| `index.md`, `info.md`, `leaders.md`, `project.owasp.yaml` | **The live OWASP project page.** See below. |
+| `404.html`, `_config.yml`, `Gemfile` | Jekyll scaffolding. Rarely needs touching. |
+
+### The four files that are the public website
+
+The project page at
+<https://owasp.org/projects/secure-pipeline-verification-standard-spvs> is built from
+this repository. **Editing these four files changes what the public sees**, usually
+within a day:
+
+| File | What it drives on owasp.org |
+|---|---|
+| `index.md` | The whole page. Front matter sets the title, pitch, tags, project level, and type; each `##` heading in the body becomes a navigation entry. |
+| `info.md` | The "Project Resources" sidebar and the Builder / Defender / Breaker badges. |
+| `leaders.md` | The "Project Leaders" cards. |
+| `project.owasp.yaml` | Machine-readable metadata: classification, type, license, leaders, Slack, repositories. Validated in CI against the [OWASP schema](https://github.com/OWASP/nest-schema). |
+
+Three rules when editing them:
+
+1. **They must stay in the repository root.** OWASP Nest fetches them by hardcoded
+   `raw.githubusercontent.com` URL. Moving them into a subfolder blanks the page.
+2. **Every link must be absolute.** The page is served from `owasp.org/projects/...`,
+   so a relative link like `2.0/OWASP_SPVS_How_To_Use_SPVS.md` resolves to the wrong
+   place and 404s. Use the full `https://github.com/OWASP/www-project-spvs/blob/main/...` form.
+3. **Keep `index.md` and `project.owasp.yaml` in agreement** on name, pitch, tags,
+   `level`, and `type`. `type` must be one of `code`, `documentation`, or `tool` —
+   anything else renders as "Other".
+
 ## Contributing to SPVS
 
 ### Types of Contributions
