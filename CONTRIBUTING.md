@@ -6,12 +6,22 @@ Thank you for your interest in contributing to SPVS. We welcome all contribution
 
 | Path | What it is |
 |---|---|
-| `1.0/`, `1.5/`, `1.6/`, `2.0/` | Released editions: requirements CSV, release notes, how-to, categories overview. `2.0/` is current. |
+| `2.0/` | The current release: requirements CSV, release notes, how-to, categories overview. |
+| `1.0/`, `1.5/`, `1.6/` | Superseded releases. **Locked** — see [RELEASE.md](RELEASE.md) and the `LOCKED.md` in each. |
 | `community-controls/` | Staging file for proposed new controls. Start here for a new control. |
-| `documents/` | Articles, talks, and framework comparisons. |
+| `docs/` | Background and context: scope, principles, stages, audience, framework comparison, articles. Not version-specific. |
 | `assets/images/` | Banners and logos. |
 | `index.md`, `info.md`, `leaders.md`, `project.owasp.yaml` | **The live OWASP project page.** See below. |
+| `README.md`, `RELEASE.md`, `CONTRIBUTING.md` | Repository documentation. |
+| `.github/` | Issue and PR templates, and CI: metadata validation and the locked-release guard. |
 | `404.html`, `_config.yml`, `Gemfile` | Jekyll scaffolding. Rarely needs touching. |
+
+Link style differs by file, and it matters:
+
+- `index.md` and `info.md` are rendered off-site by OWASP Nest, so every link in them
+  must be **absolute**.
+- `README.md`, `RELEASE.md`, `CONTRIBUTING.md` and everything in `docs/` are only ever
+  read on GitHub, so they use **relative** links.
 
 ### The four files that are the public website
 
