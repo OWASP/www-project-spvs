@@ -21,6 +21,23 @@ can start where they are and work upward. Every requirement is phrased as a
 Think of it as the [ASVS](https://owasp.org/www-project-application-security-verification-standard/)
 for pipelines. Background and design rationale are in [docs/about.md](docs/about.md).
 
+## Latest Stable Version
+
+The current release is **SPVS 2.0** (November 2026).
+
+| | |
+|---|---|
+| Requirements | [2.0 requirements (CSV)](2.0/OWASP_SPVS_2.0_-en_Requirements.csv) |
+| Release notes | [2.0 release notes](2.0/OWASP_SPVS-2.0-Release_Notes.md) |
+| Adoption guide | [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md) |
+| Column and category legend | [Categories Overview](2.0/OWASP_SPVS_Categories_Overview.md) |
+
+2.0 consolidates 1.0, the 1.5 AI release and the 1.6 supply chain release into a single
+standard: **291 controls across 48 sub-categories**, with every control mapped to NIST SP
+800-53 Rev. 5, 220 to NIST SSDF (SP 800-218 v1.1), and 210 to the OWASP CI/CD Top 10.
+127 of the 291 address AI and agents operating inside the pipeline. Earlier releases
+remain available for reference but are locked — new adopters should start at 2.0.
+
 ## What SPVS is NOT
 
 - **Not an application security standard.** SPVS verifies the pipeline, not the code it
@@ -48,29 +65,6 @@ scope. SPVS does not replace them — it covers the span between them.
 | OWASP CI/CD Top 10 | The ten highest-impact CI/CD risks | Awareness; SPVS provides the controls that mitigate them |
 
 The longer comparison is in [docs/comparison.md](docs/comparison.md).
-
-## Project Leaders
-
-- [Farshad Abasi](https://github.com/fabasi-owasp)
-- [Cameron Walters](https://github.com/Cameron-w-owasp)
-- [Evan Borysko](https://github.com/eborysko)
-
-## Latest Stable Version
-
-The current release is **SPVS 2.0** (November 2026).
-
-| | |
-|---|---|
-| Requirements | [2.0 requirements (CSV)](2.0/OWASP_SPVS_2.0_-en_Requirements.csv) |
-| Release notes | [2.0 release notes](2.0/OWASP_SPVS-2.0-Release_Notes.md) |
-| Adoption guide | [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md) |
-| Column and category legend | [Categories Overview](2.0/OWASP_SPVS_Categories_Overview.md) |
-
-2.0 consolidates 1.0, the 1.5 AI release and the 1.6 supply chain release into a single
-standard: **291 controls across 48 sub-categories**, with every control mapped to NIST SP
-800-53 Rev. 5, 220 to NIST SSDF (SP 800-218 v1.1), and 210 to the OWASP CI/CD Top 10.
-127 of the 291 address AI and agents operating inside the pipeline. Earlier releases
-remain available for reference but are locked — new adopters should start at 2.0.
 
 ## Verification Levels
 
@@ -155,6 +149,16 @@ heavy, untestable or missing, that reaction is what we published for.
 - **Report a problem** by [opening an issue](https://github.com/OWASP/www-project-spvs/issues).
 - **Join the team** — see [JOINING_THE_TEAM.md](JOINING_THE_TEAM.md).
 - **Talk to us** in [#owasp-spvs](https://owasp.slack.com/archives/C0AQW879656) on OWASP Slack.
+
+## Project Leaders
+
+SPVS is led by:
+
+- [Farshad Abasi](https://github.com/fabasi-owasp)
+- [Cameron Walters](https://github.com/Cameron-w-owasp)
+- [Evan Borysko](https://github.com/eborysko)
+
+Contact details are on the [project page](https://owasp.org/projects/secure-pipeline-verification-standard-spvs).
 
 ## Security
 
