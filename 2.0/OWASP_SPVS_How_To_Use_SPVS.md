@@ -114,7 +114,7 @@ Document each verification review and update evidence as needed.
 ---
 
 ## References
-- [OWASP SPVS Project Page](https://owasp.org/www-project-spvs/)  
+- [OWASP SPVS Project Page](https://owasp.org/projects/secure-pipeline-verification-standard-spvs)  
 - [OWASP SPVS GitHub Repository](https://github.com/OWASP/www-project-spvs/)  
 - [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/)  
 - [OWASP CI/CD Top 10](https://owasp.org/www-project-top-10-ci-cd-security-risks/)  

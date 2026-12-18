@@ -1,0 +1,67 @@
+name: Lock released versions
+
+# Superseded SPVS releases are frozen so that adopters, auditors and tooling can cite
+# v<version>-V#.#.# identifiers against them with confidence. See RELEASE.md.
+#
+# Corrections and new controls target the current release (2.0/), which stays writable.
+# When a release is superseded, add its folder to PROTECTED_PREFIXES below.
+#
+# This job deliberately uses plain git rather than a third-party changed-files action.
+# SPVS V2.6 and V3.13.9 are about not taking unpinned third-party build dependencies,
+# and docs/articles/pipeline-attacks-are-getting-worse.md cites the tj-actions
+# compromise as a case study. Practising what the standard asks for.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  reject-released-changes:
+    name: Reject changes to locked releases
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Enforce the released-version policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          # Folders whose contents are frozen.
+          PROTECTED_PREFIXES='^(1\.0|1\.5|1\.6)/'
+          # LOCKED.md is the marker describing the freeze, not standard content,
+          # so it stays editable.
+          EXEMPT='(^|/)LOCKED\.md$'
+
+          # --no-renames so that moving a file out of a locked folder surfaces as a
+          # deletion of the old path rather than being silently matched to its new one.
+          # Three-dot compares against the merge base, not the base branch tip.
+          violations=$(
+            git diff --name-only --no-renames "${BASE_SHA}...${HEAD_SHA}" \
+              | { grep -E "$PROTECTED_PREFIXES" || true; } \
+              | { grep -Ev "$EXEMPT" || true; }
+          )
+
+          if [ -z "$violations" ]; then
+            echo "No changes to locked release folders."
+            exit 0
+          fi
+
+          echo "::error::Released SPVS versions are locked. These files cannot be changed:"
+          printf '%s\n' "$violations"
+          echo ""
+          echo "1.0/, 1.5/ and 1.6/ are frozen so their control identifiers stay stable."
+          echo "Target the current release (2.0/) instead:"
+          echo "  - New control        -> community-controls/   (see CONTRIBUTING.md)"
+          echo "  - Correction to 2.0  -> 2.0/OWASP_SPVS_2.0_-en_Requirements.csv"
+          echo "  - Policy             -> RELEASE.md"
+          exit 1
