@@ -64,7 +64,7 @@ What did we get right? What's missing? What doesn't work in practice?
 
 **Check it out:**
 
-- OWASP Project: https://owasp.org/www-project-spvs/
+- OWASP Project: https://owasp.org/projects/secure-pipeline-verification-standard-spvs
 - GitHub: https://github.com/OWASP/www-project-spvs
 
 Open an issue. Contribute. Tell us what you think.

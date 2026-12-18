@@ -62,7 +62,7 @@ We're not claiming SPVS prevents every attack. No framework does. But having a s
 
 **Check it out:**
 
-- OWASP Project: https://owasp.org/www-project-spvs/
+- OWASP Project: https://owasp.org/projects/secure-pipeline-verification-standard-spvs
 - GitHub: https://github.com/OWASP/www-project-spvs
 
 The attacks are getting worse. The time to prepare is now.
