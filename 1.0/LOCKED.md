@@ -15,5 +15,5 @@ into 2.0, most with new identifiers. To find where a 1.0 control now lives, use 
 `source_version` and `source_req_id` columns in the
 [2.0 requirements CSV](../2.0/OWASP_SPVS_2.0_-en_Requirements.csv).
 
-Corrections and new controls target 2.0 — see [RELEASE.md](../RELEASE.md) and
+Corrections and new controls target 2.0; see [RELEASE.md](../RELEASE.md) and
 [CONTRIBUTING.md](../CONTRIBUTING.md).

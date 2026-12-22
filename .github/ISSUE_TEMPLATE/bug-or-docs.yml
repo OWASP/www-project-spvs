@@ -8,7 +8,7 @@ body:
       value: |
         For problems with a control itself, use **Correct an existing control** instead.
 
-        To report a security vulnerability, do not open an issue — follow
+        To report a security vulnerability, do not open an issue. Follow
         [SECURITY.md](https://github.com/OWASP/www-project-spvs/blob/main/SECURITY.md).
 
   - type: input

@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Corrections are made against the **current release (2.0)**. `1.0/`, `1.5/` and
-        `1.6/` are locked so their identifiers stay stable — see
+        `1.6/` are locked so their identifiers stay stable. See
         [RELEASE.md](https://github.com/OWASP/www-project-spvs/blob/main/RELEASE.md).
 
         "This control cannot be tested as written" is one of the most useful reports we
@@ -53,6 +53,6 @@ body:
       label: Suggested replacement
       description: >
         If you have wording in mind, put it here as a "Verify that..." statement.
-        Optional — a clear problem report without a fix is still valuable.
+        Optional. A clear problem report without a fix is still valuable.
     validations:
       required: false

@@ -23,7 +23,7 @@ Relates to #
 ## Test plan
 
 <!--
-Tick what you actually did. Leave unticked anything you could not verify and say why —
+Tick what you actually did. Leave unticked anything you could not verify and say why;
 an honest unchecked box is more useful to a reviewer than a checked one you guessed at.
 Delete rows that do not apply.
 -->

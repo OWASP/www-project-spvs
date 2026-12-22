@@ -25,7 +25,7 @@ for pipelines. Background and design rationale are in [docs/about.md](docs/about
 
 The current release is **SPVS 2.0** (November 2026).
 
-| | |
+| Resource | Link |
 |---|---|
 | Requirements | [2.0 requirements (CSV)](2.0/OWASP_SPVS_2.0_-en_Requirements.csv) |
 | Release notes | [2.0 release notes](2.0/OWASP_SPVS-2.0-Release_Notes.md) |
@@ -35,8 +35,12 @@ The current release is **SPVS 2.0** (November 2026).
 2.0 consolidates 1.0, the 1.5 AI release and the 1.6 supply chain release into a single
 standard: **291 controls across 48 sub-categories**, with every control mapped to NIST SP
 800-53 Rev. 5, 220 to NIST SSDF (SP 800-218 v1.1), and 210 to the OWASP CI/CD Top 10.
-127 of the 291 address AI and agents operating inside the pipeline. Earlier releases
-remain available for reference but are locked — new adopters should start at 2.0.
+127 of the 291 address AI and agents operating inside the pipeline.
+
+Earlier releases remain available for reference but are locked; new adopters should
+start at 2.0.
+
+---
 
 ## What SPVS is NOT
 
@@ -53,7 +57,7 @@ remain available for reference but are locked — new adopters should start at 2
 ## How SPVS complements other standards
 
 Supply chain security has no shortage of frameworks, and each has a deliberately specific
-scope. SPVS does not replace them — it covers the span between them.
+scope. SPVS does not replace them; it covers the span between them.
 
 | Framework | Focus | Relationship to SPVS |
 |---|---|---|
@@ -65,6 +69,8 @@ scope. SPVS does not replace them — it covers the span between them.
 | OWASP CI/CD Top 10 | The ten highest-impact CI/CD risks | Awareness; SPVS provides the controls that mitigate them |
 
 The longer comparison is in [docs/comparison.md](docs/comparison.md).
+
+---
 
 ## Verification Levels
 
@@ -81,12 +87,14 @@ Level 3. Each control is marked at the lowest level where it applies.
 
 | Stage | Sub-categories | Controls | Covers |
 |---|---:|---:|---|
-| [V1 Plan](docs/stages.md#v1--plan) | 9 | 64 | Policy, risk assessment, identity, training, endpoint and tool hardening, AI asset governance |
-| [V2 Develop](docs/stages.md#v2--develop) | 7 | 39 | Secure coding, pre-commit scanning, credential hygiene, dependency screening |
-| [V3 Integrate (CI)](docs/stages.md#v3--integrate-ci) | 13 | 101 | Build environment, artifact integrity, SBOM and provenance, AI agent execution controls |
-| [V4 Release (CD)](docs/stages.md#v4--release-cd) | 10 | 42 | Final assessments, change control, deployment, adversarial testing, AIBOM gates |
-| [V5 Operate](docs/stages.md#v5--operate) | 9 | 45 | Access audit, patching, monitoring, incident response, agent observability |
+| [V1 Plan](docs/stages.md#v1-plan) | 9 | 64 | Policy, risk assessment, identity, training, endpoint and tool hardening, AI asset governance |
+| [V2 Develop](docs/stages.md#v2-develop) | 7 | 39 | Secure coding, pre-commit scanning, credential hygiene, dependency screening |
+| [V3 Integrate (CI)](docs/stages.md#v3-integrate-ci) | 13 | 101 | Build environment, artifact integrity, SBOM and provenance, AI agent execution controls |
+| [V4 Release (CD)](docs/stages.md#v4-release-cd) | 10 | 42 | Final assessments, change control, deployment, adversarial testing, AIBOM gates |
+| [V5 Operate](docs/stages.md#v5-operate) | 9 | 45 | Access audit, patching, monitoring, incident response, agent observability |
 | | **48** | **291** | |
+
+---
 
 ## How to Use SPVS
 
@@ -116,14 +124,16 @@ to the `category_id` and `sub-category_id` columns in the requirements CSV, and
   "Verify that a documented software pipeline exists."
 
 Identifiers changed between 1.x and 2.0 when the releases were consolidated, so cite
-requirements with a version prefix — `v2.0-V1.1.1`. An identifier without the prefix
+requirements with a version prefix, `v2.0-V1.1.1`. An identifier without the prefix
 should be read as referring to the current release. See
 [RELEASE.md](RELEASE.md#referencing-across-versions) for how to migrate references from
 an earlier release.
 
+---
+
 ## Versioning and Releases
 
-SPVS ships **official releases** (1.0, 2.0) — the consolidated standard — and
+SPVS ships **official releases** (1.0, 2.0), the consolidated standard, and
 **community feedback releases** (1.5 AI Pipeline Security, 1.6 Supply Chain Attack
 Response), which publish focused control sets early so they can be challenged before
 they join the standard.
@@ -147,7 +157,7 @@ heavy, untestable or missing, that reaction is what we published for.
 - **Propose a new control** through [`community-controls/`](community-controls/README.md).
 - **Correct an existing one** per [CONTRIBUTING.md](CONTRIBUTING.md#editing-an-existing-control).
 - **Report a problem** by [opening an issue](https://github.com/OWASP/www-project-spvs/issues).
-- **Join the team** — see [JOINING_THE_TEAM.md](JOINING_THE_TEAM.md).
+- **Join the team.** See [JOINING_THE_TEAM.md](JOINING_THE_TEAM.md).
 - **Talk to us** in [#owasp-spvs](https://owasp.slack.com/archives/C0AQW879656) on OWASP Slack.
 
 ## Project Leaders
@@ -159,6 +169,8 @@ SPVS is led by:
 - [Evan Borysko](https://github.com/eborysko)
 
 Contact details are on the [project page](https://owasp.org/projects/secure-pipeline-verification-standard-spvs).
+
+---
 
 ## Security
 

@@ -39,7 +39,7 @@ input these releases exist to collect.
 ├── 1.0/    official release        (locked)
 ├── 1.5/    community feedback: AI  (locked)
 ├── 1.6/    community feedback: supply chain (locked)
-├── 2.0/    official release        (current — corrections accepted)
+├── 2.0/    official release        (current, corrections accepted)
 └── community-controls/             staging for proposed new controls
 ```
 
@@ -54,7 +54,7 @@ against them with confidence. Each carries a `LOCKED.md` saying so, and
 pull requests that modify them.
 
 `2.0/` is the current edition and remains writable. Corrections to a released 2.0 control
-follow [Editing an Existing Control](CONTRIBUTING.md#editing-an-existing-control) —
+follow [Editing an Existing Control](CONTRIBUTING.md#editing-an-existing-control),
 including the numbering rules and change tags, which exist so that identifiers are never
 silently reused.
 
@@ -73,7 +73,7 @@ file, promote them into the release CSV, and record the assigned ID in the propo
 ## Referencing across versions
 
 Each control has an identifier in the form
-`<category>.<sub-category>.<requirement>` — for example `V1.1.1`, where `V1` is the
+`<category>.<sub-category>.<requirement>`. In `V1.1.1`, for example, `V1` is the
 stage, `V1.1` is the sub-category, and the final element is the requirement.
 
 **Identifiers changed between 1.x and 2.0.** Consolidating three releases meant
@@ -104,5 +104,5 @@ version `2.0`.
 
 SPVS does not release on a fixed schedule. Official releases happen when there is enough
 consolidated, reviewed change to justify one. Community feedback releases happen when the
-threat landscape shifts enough that waiting would leave the standard materially behind —
+threat landscape shifts enough that waiting would leave the standard materially behind,
 which is why 1.5 and 1.6 appeared within months of each other.

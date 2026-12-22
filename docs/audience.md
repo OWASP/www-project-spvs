@@ -8,7 +8,7 @@ delivery pipeline. Different roles use it differently.
 You get a concrete backlog instead of "harden the pipeline". Each control names a
 condition you can verify and close, so a vague mandate becomes a finite list of tickets.
 
-Start with the Level 1 controls in [Integrate](stages.md#v3--integrate-ci) — it is the
+Start with the Level 1 controls in [Integrate](stages.md#v3-integrate-ci); it is the
 largest stage and usually where the gaps are.
 
 ## Application security teams
@@ -32,8 +32,8 @@ the standard evolves.
 ## Security testers and red teams
 
 The control set doubles as a map of where pipelines are weak. The AI-specific
-sub-categories in particular — agent runtime isolation, prompt input classification,
-deterministic tool authorization — describe attack surface that most pipeline threat
+sub-categories in particular (agent runtime isolation, prompt input classification,
+deterministic tool authorization) describe attack surface that most pipeline threat
 models have not caught up with.
 
 ## Engineering leadership
@@ -48,12 +48,12 @@ statement.
 
 ## Vendors and procurement
 
-Controls are vendor-neutral by design — they describe the property to verify, not the
+Controls are vendor-neutral by design; they describe the property to verify, not the
 product that verifies it. That makes SPVS usable as a baseline in supplier questionnaires
 and as a reference when evaluating pipeline tooling.
 
 ## Where to go next
 
-- [How to Use SPVS](../2.0/OWASP_SPVS_How_To_Use_SPVS.md) — the adoption walkthrough
-- [The five stages](stages.md) — what each stage covers
-- [How SPVS compares](comparison.md) — where it sits against SLSA, SSDF and others
+- [How to Use SPVS](../2.0/OWASP_SPVS_How_To_Use_SPVS.md): the adoption walkthrough
+- [The five stages](stages.md): what each stage covers
+- [How SPVS compares](comparison.md): where it sits against SLSA, SSDF and others

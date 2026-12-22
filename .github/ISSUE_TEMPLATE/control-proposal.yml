@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for proposing a control. Accepted proposals are merged into
         [`community-controls/`](https://github.com/OWASP/www-project-spvs/blob/main/community-controls/README.md)
-        and promoted into a future release — they do not go straight into a release
+        and promoted into a future release; they do not go straight into a release
         requirements file.
 
         Before writing, please check the
@@ -44,7 +44,7 @@ body:
       label: Sub-category
       description: >
         The sub-category this fits under, for example `V3.13 Integrity of Artifacts`.
-        If none fits, say so — that is useful signal.
+        If none fits, say so; that is useful signal.
       placeholder: V3.13 Integrity of Artifacts
     validations:
       required: false
@@ -64,9 +64,9 @@ body:
     attributes:
       label: Suggested level
       options:
-        - "Level 1 — baseline, every team should meet it"
-        - "Level 2 — standard, the target for most organizations"
-        - "Level 3 — advanced, regulated or high-risk environments"
+        - "Level 1: baseline, every team should meet it"
+        - "Level 2: standard, the target for most organizations"
+        - "Level 3: advanced, regulated or high-risk environments"
     validations:
       required: true
 
@@ -84,7 +84,7 @@ body:
       label: Compliance mappings
       description: >
         NIST 800-53 Rev. 5, NIST SSDF (SP 800-218 v1.1), OWASP CI/CD Top 10.
-        Best effort is fine — maintainers will refine them.
+        Best effort is fine; maintainers will refine them.
       placeholder: |
         NIST 800-53: SA-12; SR-4
         NIST SSDF: PS.3.2

@@ -4,7 +4,7 @@ SPVS organizes its controls into five stages that follow the path code takes fro
 idea to production. This page is an orientation to each stage and the sub-categories it
 contains, as of SPVS 2.0.
 
-For the authoritative detail — including what each sub-category requires at each level —
+For the authoritative detail, including what each sub-category requires at each level,
 see [Categories Overview](../2.0/OWASP_SPVS_Categories_Overview.md). For the controls
 themselves, see the [2.0 requirements CSV](../2.0/OWASP_SPVS_2.0_-en_Requirements.csv).
 
@@ -19,7 +19,7 @@ themselves, see the [2.0 requirements CSV](../2.0/OWASP_SPVS_2.0_-en_Requirement
 
 Levels are cumulative: 85 controls apply at Level 1, 231 at Level 2, all 291 at Level 3.
 
-## V1 — Plan
+## V1. Plan
 
 Governance and the decisions made before any code is written. Risk assessment, the
 policies every later stage depends on, who and what is allowed to touch the pipeline,
@@ -44,7 +44,7 @@ that later stages generate and enforce against.
 | V1.8 | Source Code Management Hardening |
 | V1.9 | AIBOM (AI Bill of Materials) Governance |
 
-## V2 — Develop
+## V2. Develop
 
 Security built into the code as it is written, with both a security-first mindset and
 toolset. Secure coding standards, continuous review, and tooling that detects
@@ -63,7 +63,7 @@ scanning bypass for AI tool or agent identities.
 | V2.6 | 3rd Party Library Audit |
 | V2.7 | Unit Testing |
 
-## V3 — Integrate (CI)
+## V3. Integrate (CI)
 
 The largest stage, and the one most teams underestimate. Code enters a shared system and
 must pass security checkpoints before it can move toward deployment. Automated
@@ -90,7 +90,7 @@ untrusted content that enters prompt context.
 | V3.12 | MCP and Tool Server Security |
 | V3.13 | Integrity of Artifacts |
 
-## V4 — Release (CD)
+## V4. Release (CD)
 
 Making sure software is production-ready and deployed securely. Final security
 validations, compliance checks and approvals in staging or pre-production, then
@@ -112,7 +112,7 @@ control for models, frameworks and system prompts, and AIBOM generation as a rel
 | V4.9 | System Prompt Integrity and Governance |
 | V4.10 | AIBOM Generation and Validation |
 
-## V5 — Operate
+## V5. Operate
 
 Ongoing management, monitoring and protection of systems in production. Access audits,
 patch management, real-time pipeline monitoring, and incident response plans written
@@ -139,5 +139,5 @@ its credentials without a full pipeline shutdown.
 Sub-category IDs changed in 2.0 when the three earlier releases were consolidated. For
 example, Identity and Access Management was `V1.1` in 1.x and is `V1.3` in 2.0. The
 `source_version` and `source_req_id` columns in the requirements CSV map every control
-back to where it came from. When citing a control, include the version prefix —
-`v2.0-V1.3.1` — as described in [RELEASE.md](../RELEASE.md).
+back to where it came from. When citing a control, include the version prefix,
+`v2.0-V1.3.1`, as described in [RELEASE.md](../RELEASE.md).

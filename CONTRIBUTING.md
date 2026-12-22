@@ -7,7 +7,7 @@ Thank you for your interest in contributing to SPVS. We welcome all contribution
 | Path | What it is |
 |---|---|
 | `2.0/` | The current release: requirements CSV, release notes, how-to, categories overview. |
-| `1.0/`, `1.5/`, `1.6/` | Superseded releases. **Locked** — see [RELEASE.md](RELEASE.md) and the `LOCKED.md` in each. |
+| `1.0/`, `1.5/`, `1.6/` | Superseded releases. **Locked.** See [RELEASE.md](RELEASE.md) and the `LOCKED.md` in each. |
 | `community-controls/` | Staging file for proposed new controls. Start here for a new control. |
 | `docs/` | Background and context: scope, principles, stages, audience, framework comparison, articles. Not version-specific. |
 | `assets/images/` | Banners and logos. |
@@ -45,7 +45,7 @@ Three rules when editing them:
    so a relative link like `2.0/OWASP_SPVS_How_To_Use_SPVS.md` resolves to the wrong
    place and 404s. Use the full `https://github.com/OWASP/www-project-spvs/blob/main/...` form.
 3. **Keep `index.md` and `project.owasp.yaml` in agreement** on name, pitch, tags,
-   `level`, and `type`. `type` must be one of `code`, `documentation`, or `tool` —
+   `level`, and `type`. `type` must be one of `code`, `documentation`, or `tool`;
    anything else renders as "Other".
 
 ## Contributing to SPVS

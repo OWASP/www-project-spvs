@@ -14,7 +14,7 @@ SPVS provides a suite of controls and practices that:
 - Raise security maturity progressively, stage by stage.
 
 The aim is a standardized, measurable way to design, implement and sustain a secure
-pipeline — one an engineer can act on and an auditor can check.
+pipeline, one an engineer can act on and an auditor can check.
 
 ## Scope
 
@@ -26,11 +26,11 @@ It is deliberately environment-agnostic. Controls are written to apply across:
 
 - Multi-cloud, hybrid and on-premises infrastructure.
 - Agile, DevOps, DevSecOps and platform engineering ways of working.
-- Common pipeline tooling — GitHub Actions, GitLab CI, Jenkins, Azure DevOps and others.
+- Common pipeline tooling: GitHub Actions, GitLab CI, Jenkins, Azure DevOps and others.
 
 ### What is out of scope
 
-SPVS verifies the *pipeline*. It is not an application security standard — for the code
+SPVS verifies the *pipeline*. It is not an application security standard; for the code
 the pipeline builds, see [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/).
 It does not define risk assessment methodology, governance structures, or tooling
 recommendations. See [How SPVS compares](comparison.md) for where the boundaries sit
