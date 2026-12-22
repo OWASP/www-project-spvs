@@ -235,10 +235,11 @@ References: [OWASP ASVS](https://github.com/OWASP/ASVS) (input validation),
 ## 5. Accepted risks and recommendations
 
 - **No CI/CD.** There is no `.github/workflows` directory in this repo; `npm run check`/
-  `npm test`/`npm run build` are run manually. Recommendation: a workflow scoped to this tool via
-  a `paths:` filter, running `npm ci && npm run check && npm test && npm run build` on push/PR,
-  with `permissions: contents: read` and any marketplace actions pinned to a full commit SHA.
-  Out of scope for a tool-directory-scoped review since it lives under repo-root `.github/`.
+  `npm test`/`npm run build` are run manually. #51 is adding a scanning workflow for the sibling
+  `spvs-xlsx-audit-workbook` tool; once that lands, extending it (or adding a sibling workflow)
+  with `npm ci && npm run check && npm test && npm run build` scoped to this tool's `paths:` would
+  close this gap. Out of scope for a tool-directory-scoped review since it lives under repo-root
+  `.github/`.
 - **No Dependabot/Renovate.** Nothing currently watches for new releases or advisories on this
   tool's exact-pinned dependencies. Recommendation: a `.github/dependabot.yml` entry scoped to
   `/toolkit/spvs-webapp-visualizer/src` (npm ecosystem, weekly). Same out-of-scope
