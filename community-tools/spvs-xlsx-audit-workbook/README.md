@@ -24,14 +24,14 @@ that takes weeks and gets revisited, not one sitting.
 **1. Decide your scope before you start.** 291 controls is not a to-do
 list. Filter column F (Maturity Level) to `1` and work those 85 first;
 Level 2 and 3 assume Level 1 is in place. If you only care about one part
-of the pipeline, filter column A (Stage) too.
+of the pipeline, filter column D (Stage) too.
 
 **2. Work one stage at a time, not top to bottom.** Filtering to a single
 stage means you're asking one team one coherent set of questions —
 `Plan` controls are largely policy owners, `Integrate (CI*)` is whoever
 runs the build. Jumping between them wastes everyone's time.
 
-**3. Set Status from the dropdown in column H.** The cell colors itself.
+**3. Set Status from the dropdown in column O.** The cell colors itself.
 Two of the five values are worth using deliberately:
 
 - **Not Applicable** — the control genuinely cannot apply (an IaC control
@@ -66,7 +66,7 @@ progress over a quarter.
 The [`spvs-cli-level1-checker`](../spvs-cli-level1-checker/) automates 26 of
 the 85 Level 1 controls against a live GitHub repo. Running it first means
 you arrive at this workbook already knowing a quarter of the Level 1
-answers, with evidence strings you can paste into column J. The
+answers, with evidence strings you can paste into column Q. The
 [`spvs-webapp-control-explorer`](../spvs-webapp-control-explorer/) covers the same
 ground as this workbook in a browser, with search and tagging; pick the
 one that matches how your team already works rather than running both.

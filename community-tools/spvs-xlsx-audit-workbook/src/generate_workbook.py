@@ -323,32 +323,40 @@ def _build_instructions_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: i
          "1. Open the Controls sheet. It lists all "
          f"{total} SPVS 2.0 controls, one row per control, across all three maturity levels."),
         ("doc_body",
-         "2. Decide your scope. Most teams start with Maturity Level 1 only -- filter column F to 1 "
-         "and work through those first. Level 2 and 3 build on them."),
+         f"2. Decide your scope. Most teams start with Maturity Level 1 only -- filter column "
+         f"{col_letter('Maturity Level')} to 1 and work through those first. Level 2 and 3 build on them."),
         ("doc_body",
-         "3. Work stage by stage rather than top to bottom. Filter column A to one stage (Plan, "
-         "Develop, Integrate, Release, Operate) so you are asking one team one set of questions."),
+         f"3. Work stage by stage rather than top to bottom. Filter column {col_letter('Stage')} to one "
+         "stage (Plan, Develop, Integrate, Release, Operate) so you are asking one team one set of "
+         "questions."),
         ("doc_body",
          f"4. For each control, set Status from the dropdown in column {col_letter('Status')}. "
          "The cell colors itself."),
         ("doc_body",
-         "5. Record who owns it (column I) and what proves it (column J). Evidence is the part that "
-         "makes this an audit rather than a checklist -- a document link, a ticket, a screenshot path."),
+         f"5. Record who owns it (column {col_letter('Owner')}) and what proves it "
+         f"(column {col_letter('Evidence / Link')}). Evidence is the part that makes this an audit "
+         "rather than a checklist -- a document link, a ticket, a screenshot path."),
         ("doc_body",
          "6. Check the Dashboard sheet as you go. It updates automatically."),
         ("doc_body", ""),
         ("doc_head", "What each audit column means"),
-        ("doc_body", "Status (H) -- pick from the dropdown: " + ", ".join(STATUS_VALUES) + "."),
+        ("doc_body",
+         f"Status ({col_letter('Status')}) -- pick from the dropdown: " + ", ".join(STATUS_VALUES) + "."),
         ("doc_body",
          "    Use 'Not Applicable' when the control genuinely cannot apply (an IaC control in a repo "
          "with no infrastructure code). Use 'N/A - Compensating Control' when you meet the intent a "
          "different way, and say how in Notes -- that distinction is what an assessor will ask about."),
-        ("doc_body", "Owner (I) -- the person or team accountable, not whoever filled the row in."),
-        ("doc_body", "Evidence / Link (J) -- a link, ticket, or document reference. One line is enough."),
-        ("doc_body", "Notes (K) -- context, caveats, and the reasoning behind a compensating control."),
         ("doc_body",
-         "Last Reviewed (L) -- a date. Not auto-stamped: this is a static spreadsheet, not an app, "
-         "so update it yourself when you change a Status."),
+         f"Owner ({col_letter('Owner')}) -- the person or team accountable, not whoever filled the row in."),
+        ("doc_body",
+         f"Evidence / Link ({col_letter('Evidence / Link')}) -- a link, ticket, or document reference. "
+         "One line is enough."),
+        ("doc_body",
+         f"Notes ({col_letter('Notes')}) -- context, caveats, and the reasoning behind a compensating "
+         "control."),
+        ("doc_body",
+         f"Last Reviewed ({col_letter('Last Reviewed')}) -- a date. Not auto-stamped: this is a static "
+         "spreadsheet, not an app, so update it yourself when you change a Status."),
         ("doc_body", ""),
         ("doc_head", "What you can and cannot edit"),
         ("doc_body",
