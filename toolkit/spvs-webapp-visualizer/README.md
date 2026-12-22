@@ -291,10 +291,15 @@ ten are shot after the fake workbook is uploaded.
 
 ## Licence and attribution
 
-Tool and content are CC BY-SA 4.0, same as the rest of this repository —
+Source code under `src/` and `build/` is Apache-2.0, same as the rest of
+`toolkit/` — see [`../LICENSE`](../LICENSE). Control text and other
+documentation are CC BY-SA 4.0, same as the rest of this repository —
 see [`LICENSE.md`](../../LICENSE.md). The control text is from the OWASP
 Secure Pipeline Verification Standard 2.0,
 <https://github.com/OWASP/www-project-spvs>.
+
+This page bundles Svelte and five `d3-*` packages; their license notices
+are in [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
 
 Community-maintained and unofficial: output from this tool is evidence
 toward a self-assessment, not an OWASP-endorsed certification.

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Interactive visualizer for the OWASP Secure Pipeline Verification Standard 2.0",
-  "license": "CC-BY-SA-4.0",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "build": "svelte-check --tsconfig ./tsconfig.json && vite build && node build/bundle-single-file.mjs",
