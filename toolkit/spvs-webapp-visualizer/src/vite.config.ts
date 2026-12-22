@@ -8,7 +8,7 @@ export default defineConfig({
   root: ".",
   // Relative asset URLs so the built app works when opened straight from
   // disk (file://) as well as from any sub-path, which is what lets this
-  // tool be double-clicked like the others in community-tools/.
+  // tool be double-clicked like the others in toolkit/.
   base: "./",
   build: {
     outDir: "dist",

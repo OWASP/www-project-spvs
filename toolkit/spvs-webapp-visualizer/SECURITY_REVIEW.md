@@ -1,6 +1,6 @@
 # Security Review — spvs-webapp-visualizer
 
-Current state as of 2026-12-09. Scope: `community-tools/spvs-webapp-visualizer` only.
+Current state as of 2026-12-09. Scope: `toolkit/spvs-webapp-visualizer` only.
 
 ## 1. Tool overview and threat model
 
@@ -241,7 +241,7 @@ References: [OWASP ASVS](https://github.com/OWASP/ASVS) (input validation),
   Out of scope for a tool-directory-scoped review since it lives under repo-root `.github/`.
 - **No Dependabot/Renovate.** Nothing currently watches for new releases or advisories on this
   tool's exact-pinned dependencies. Recommendation: a `.github/dependabot.yml` entry scoped to
-  `/community-tools/spvs-webapp-visualizer/src` (npm ecosystem, weekly). Same out-of-scope
+  `/toolkit/spvs-webapp-visualizer/src` (npm ecosystem, weekly). Same out-of-scope
   reasoning.
 - **Clickjacking / `frame-ancestors`.** The CSP is delivered via a `<meta>` tag (required, since
   `file://` has no HTTP response to carry headers), and browsers ignore `frame-ancestors` when set
@@ -266,7 +266,7 @@ References: [OWASP ASVS](https://github.com/OWASP/ASVS) (input validation),
 
 ## 6. Baseline
 
-Current results, from `community-tools/spvs-webapp-visualizer/src`:
+Current results, from `toolkit/spvs-webapp-visualizer/src`:
 
 | Check | Result |
 |---|---|
@@ -276,4 +276,4 @@ Current results, from `community-tools/spvs-webapp-visualizer/src`:
 | `npm test` (vitest) | 8 test files, 102 passed, 3 skipped (the 3 skips are the documented skip-if-sibling-tool-absent cases) |
 | `npm run build` | Succeeds; output is byte-identical to the committed `spvs-visualizer.html` |
 
-To re-run: `cd community-tools/spvs-webapp-visualizer/src && npm install && npm run check && npm test && npm run build`, then diff the produced `spvs-visualizer.html` against the committed copy.
+To re-run: `cd toolkit/spvs-webapp-visualizer/src && npm install && npm run check && npm test && npm run build`, then diff the produced `spvs-visualizer.html` against the committed copy.

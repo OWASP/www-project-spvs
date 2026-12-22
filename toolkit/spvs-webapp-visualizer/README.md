@@ -75,9 +75,9 @@ library, SheetJS `xlsx`, is stuck on npm at 0.18.5 with two unfixed
 high-severity advisories (prototype pollution and ReDoS) and would fail
 this project's own dependency-audit gate.
 
-Instead [`src/data/zip.ts`](src/data/zip.ts) walks the ZIP central
+Instead [`src/app/data/zip.ts`](src/app/data/zip.ts) walks the ZIP central
 directory and hands the bytes to the platform's `DecompressionStream`,
-and [`src/data/xlsx.ts`](src/data/xlsx.ts) parses the XML with the
+and [`src/app/data/xlsx.ts`](src/app/data/xlsx.ts) parses the XML with the
 platform's `DOMParser` — which does not resolve external entities, so an
 uploaded file cannot use XXE to reach the filesystem or the network.
 **No new runtime dependency.**
@@ -96,7 +96,7 @@ is subject to CORS *even for a file in the same folder*, and under
 bundle. A classic inline script has no such restriction.
 
 So `npm run build` compiles to a single IIFE chunk and
-[`build/bundle-single-file.mjs`](build/bundle-single-file.mjs) inlines it.
+[`src/build/bundle-single-file.mjs`](src/build/bundle-single-file.mjs) inlines it.
 The trade-off is no code-splitting: every view ships in one file. For a
 local file with no network that beats twenty round trips, but the bundle
 grows with the view count and is worth watching.
@@ -202,7 +202,7 @@ wired up. Everything listed above renders real data from the CSV.
 ## Development
 
 ```bash
-cd community-tools/spvs-webapp-visualizer/src
+cd toolkit/spvs-webapp-visualizer/src
 npm install
 npm run dev      # Vite dev server with hot reload
 npm test         # unit tests (parser, fixtures, provenance)
@@ -222,7 +222,7 @@ deliberately absent and there is no second DOM owner to fight with.
 
 `data/OWASP_SPVS_2.0_-en_Requirements.csv` is a verbatim copy of
 `2.0/OWASP_SPVS_2.0_-en_Requirements.csv`, bundled so the built page is
-self-contained. [`data/SOURCE.txt`](data/SOURCE.txt) records the source
+self-contained. [`src/data/SOURCE.txt`](src/data/SOURCE.txt) records the source
 commit, and `tests/csv-drift.test.ts` **fails the build** if the copy ever
 stops being byte-identical to the canonical file.
 
@@ -277,7 +277,7 @@ Two parsing rules worth knowing:
 eleven with:
 
 ```bash
-cd community-tools/spvs-webapp-visualizer/src
+cd toolkit/spvs-webapp-visualizer/src
 npm run build
 npx playwright install chromium   # once
 npm run screenshot

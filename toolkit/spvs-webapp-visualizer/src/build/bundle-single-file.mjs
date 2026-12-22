@@ -4,7 +4,7 @@
  * Why this exists
  * ---------------
  * The tool has to open by double-clicking, like every other tool in
- * community-tools/. A normal Vite build cannot do that: it emits
+ * toolkit/. A normal Vite build cannot do that: it emits
  * `<script type="module">`, and ES modules are subject to CORS even for a
  * file sitting in the same directory. Under `file://` the page's origin
  * is `null`, so Chrome refuses its own bundle with:
