@@ -1,4 +1,6 @@
-The entire project content is under the **[Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/)** license.
+The entire project content is under the **[Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/)** license,
+except source code under `toolkit/`, which is licensed under
+**[Apache-2.0](toolkit/LICENSE)**.
 
 =======================================================================
 
