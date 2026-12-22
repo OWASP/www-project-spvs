@@ -1,0 +1,3 @@
+# Dev-only: drives src/e2e_test.py. Not a runtime dependency of the tool
+# itself, which ships with none (see SECURITY.md).
+playwright==1.65.3

@@ -2,7 +2,7 @@
 
 Run from the tool root:
 
-    pip install playwright && playwright install chromium
+    pip install -r requirements-dev.txt && playwright install chromium
     python3 src/e2e_test.py
 
 Driven against the `file://` URL the tool is actually opened from, rather
@@ -582,7 +582,11 @@ with sync_playwright() as p:
     check("pass -> implemented", stored["V3.7.17"]["status"] == "implemented")
     check("fail -> not_started", stored["V3.7.4"]["status"] == "not_started")
     check("needs_review -> in_progress", stored["V1.8.1"]["status"] == "in_progress")
-    check("skipped -> not_applicable", stored["V1.3.6"]["status"] == "not_applicable")
+    # skipped means the CLI couldn't check the control (no --org, an
+    # unsupported pipeline, etc.), not that it's out of scope -- it must
+    # land as Not Started, not Not Applicable, or an auditor would read it
+    # as "doesn't apply here" rather than "nobody has looked yet."
+    check("skipped -> not_started", stored["V1.3.6"]["status"] == "not_started")
     check("evidence carried into notes",
           "[spvs-check] Branch protection OK." == stored["V3.7.17"]["notes"],
           stored["V3.7.17"]["notes"])
