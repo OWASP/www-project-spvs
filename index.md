@@ -10,7 +10,7 @@ headerimage: /assets/images/SPVS_Banner-2.0.png
 
 ![OWASP SPVS](https://raw.githubusercontent.com/OWASP/www-project-spvs/main/assets/images/SPVS_Banner-2.0.png)
 
-Your application code gets scanned, reviewed, and tested. The pipeline that builds and ships it usually does not. The **Secure Pipeline Verification Standard (SPVS)** fixes that. It is a checklist of **291 testable controls** covering everything between a developer's keyboard and production, organised into five stages and three maturity levels so you can start where you are and work upward.
+Your application code gets scanned, reviewed, and tested. The pipeline that builds and ships it usually does not. The **Secure Pipeline Verification Standard (SPVS)** fixes that. It is a checklist of **291 testable controls** covering everything between a developer's keyboard and production, organized into five stages and three maturity levels so you can start where you are and work upward.
 
 Think of it as the [ASVS](https://owasp.org/www-project-application-security-verification-standard/) for pipelines.
 
@@ -83,18 +83,18 @@ Full sub-category detail is in the [Categories Overview](https://github.com/OWAS
 
 **Auditors and compliance teams** get traceable control IDs that already map to NIST 800-53, NIST SSDF, and the OWASP CI/CD Top 10, so pipeline evidence slots into an existing framework rather than sitting beside it.
 
-**Engineering leadership** gets a maturity scale. Level 1 is the baseline every team should meet, Level 2 is the target for most organisations, Level 3 is for regulated or high-risk environments. That makes pipeline security something you can plan and budget against.
+**Engineering leadership** gets a maturity scale. Level 1 is the baseline every team should meet, Level 2 is the target for most organizations, Level 3 is for regulated or high-risk environments. That makes pipeline security something you can plan and budget against.
 
 ## How to Use SPVS
 
 1. **Scope your pipeline.** List the source repositories, build and deployment systems, IaC and container tooling, environments, and the AI agents and assistants that now operate inside all of it.
 2. **Pick a target level.** Start at Level 1 if you are establishing basic hygiene; Level 2 once automation and verification are routine; Level 3 where you need external assurance.
 3. **Assess honestly.** Walk the controls at your target level and mark each one implemented, partially implemented, or not implemented, recording evidence and an owner. Use the control IDs so the result stays traceable.
-4. **Close the gaps, then re-verify.** Turn the misses into backlog items, prioritise by impact, and reassess after major tooling changes, annually, or ahead of a compliance assessment.
+4. **Close the gaps, then re-verify.** Turn the misses into backlog items, prioritize by impact, and reassess after major tooling changes, annually, or ahead of a compliance assessment.
 
 Controls can also be expressed as policy-as-code in OPA, GitHub Actions, GitLab CI, or Jenkins, which is what turns SPVS from a one-time spreadsheet into something the pipeline enforces on every run.
 
-Each control has an ID in the form `<category>.<sub-category>.<requirement>` — for example `V1.1.1`, where `V1` is the stage, `V1.1` is the sub-category, and the final digit is the requirement. These IDs stay stable across versions, and 2.0 carries `source_version` and `source_req_id` columns so a programme already mapped to 1.0, 1.5, or 1.6 can find where each control moved.
+Each control has an ID in the form `<category>.<sub-category>.<requirement>` — for example `V1.1.1`, where `V1` is the stage, `V1.1` is the sub-category, and the final number is the requirement. IDs are stable within a release, but 2.0 renumbered the controls carried over from 1.0, 1.5 and 1.6, so use the `source_version` and `source_req_id` columns to find where each one moved, and cite with a version prefix such as `v2.0-V1.1.1`.
 
 The full walkthrough, with level definitions and worked scenarios, is in [How to Use SPVS](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS_How_To_Use_SPVS.md).
 
