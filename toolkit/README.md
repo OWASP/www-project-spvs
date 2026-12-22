@@ -80,10 +80,19 @@ tool is built the way it is before you fork it.
 
 ## License
 
-Everything in this folder, code included, is licensed under
-[CC BY-SA 4.0](../LICENSE.md) — the same license as the SPVS standard
-itself. Adaptations carry the same terms, with attribution to the OWASP
-SPVS project.
+Two licenses apply here, matching the [OWASP projects
+policy](https://policy.owasp.org/operational/projects.html): source code
+takes an OSI-approved license, documentation takes a Creative Commons one.
+
+- **Code** — every script, stylesheet, HTML entry point and generator in
+  this folder is under [Apache-2.0](LICENSE).
+- **Documentation and control data** — this README, `DEVELOPMENT.md`, each
+  tool's own README, and any snapshot regenerated from the SPVS
+  requirements CSV stay under [CC BY-SA 4.0](../LICENSE.md), the same
+  license as the standard.
+
+Fork a tool into a commercial pipeline on Apache-2.0 terms; the control
+text it carries is still the standard's, under CC BY-SA 4.0.
 
 ## Disclaimer
 

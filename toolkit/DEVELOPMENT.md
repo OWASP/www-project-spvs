@@ -93,10 +93,11 @@ For any `SKILL.md` in this repo:
   words/phrases a user might type, tool names, task shapes, rather than
   just summarizing what the skill does. That field is the only thing
   Claude reads to decide whether to reach for the skill.
-- Frontmatter `allowed-tools` enforces whatever the skill's prose claims
-  about its own blast radius. A skill that says "read-only, never modifies
-  your repo" while holding every tool is relying on instructions where a
-  constraint is available.
+- Frontmatter `allowed-tools` only pre-approves the listed tools so they run
+  without a prompt. It does not restrict other tools. `disallowed-tools`
+  blocks tools, but without `context: fork` only for the rest of that turn.
+  A skill's prose must not claim a restriction the frontmatter doesn't
+  enforce, and a read-only skill should not pre-approve `Write` or `Edit`.
 - Body structure: `## Why this skill exists` (the motivating problem),
   `## When to use this` (bullet triggers, a human-skimmable mirror of the
   frontmatter description), `## Step 0: Prerequisite check` (verify
@@ -141,7 +142,8 @@ For any `SKILL.md` in this repo:
   its screenshots, and anything it generates live inside it. Someone
   should be able to copy the folder out of this repo and still have
   working docs. The only things a tool may reference outside itself are
-  the requirements CSV it generates from and the repo `LICENSE.md`.
+  the requirements CSV it generates from, `toolkit/LICENSE` for code, and
+  the repo `LICENSE.md` for control data and docs.
 - The entry point (an HTML file, a CLI's main script, etc.) stays at the
   tool's root; supporting CSS/JS/generator scripts that aren't the entry
   point live in `src/`.
