@@ -25,9 +25,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
+          # This job only reads history with git diff. Leaving the token in
+          # .git/config would be needless exposure on a job that evaluates
+          # PR-controlled refs.
+          persist-credentials: false
 
       - name: Enforce the released-version policy
         env:
