@@ -130,7 +130,7 @@ than hand-editing it — hand edits to the Controls sheet structure will be
 lost on the next regeneration:
 
 ```bash
-cd community-tools/spvs-xlsx-audit-workbook
+cd toolkit/spvs-xlsx-audit-workbook
 pip install -r src/requirements.txt
 python3 src/generate_workbook.py
 ```

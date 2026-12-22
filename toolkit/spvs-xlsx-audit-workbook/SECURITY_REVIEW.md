@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a security review of `community-tools/spvs-xlsx-audit-workbook`,
+This is a security review of `toolkit/spvs-xlsx-audit-workbook`,
 completed 2026-12-09. The tool is a Python script,
 `src/generate_workbook.py`, that reads the OWASP SPVS 2.0 requirements
 CSV bundled in this repository and writes `SPVS_2.0_Audit_Workbook.xlsx`,
