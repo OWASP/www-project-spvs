@@ -74,7 +74,7 @@ sourced. The import recognizes a CLI report by its shape, so it's the same
 | `pass` | Implemented |
 | `fail` | Not Started |
 | `needs_review` | In Progress |
-| `skipped` | Not Applicable |
+| `skipped` | Not Started (the CLI couldn't check it, not that it's out of scope) |
 
 Re-importing after a later CLI run refreshes those controls and leaves
 everything you filled in by hand alone.

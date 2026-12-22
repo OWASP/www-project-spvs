@@ -57,11 +57,16 @@
   // How the spvs-check CLI's verdict vocabulary maps onto this tool's
   // progress vocabulary. The authoritative copy of this table lives in the
   // CLI's report.py (STATUS_TO_AUDIT_STATE); keep the two in step.
+  //
+  // `skipped` means the CLI couldn't check the control at all (no --org,
+  // an unsupported pipeline, etc.), not that the control doesn't apply --
+  // mapping it to not_applicable would tell an auditor it's out of scope,
+  // when the real state is "nobody has looked at this yet."
   var CLI_STATUS_MAP = {
     pass: "implemented",
     fail: "not_started",
     needs_review: "in_progress",
-    skipped: "not_applicable",
+    skipped: "not_started",
     error: "not_started"
   };
 

@@ -18,7 +18,7 @@ Data collected 2026-12-09. Support criteria used: at least one commit in the las
 |---|---|---|---|---|---|
 | (none) | - | - | - | - | No third-party runtime dependency exists in this tool. |
 
-One adjacent, non-shipped item: `src/e2e_test.py` is a developer-only test harness that imports `playwright` to drive a real headless Chromium against the tool's `file://` URL. It is not part of the distributed tool a user runs, and no manifest or lockfile for it exists anywhere in this repo, so it falls outside the SCA requirement above. If the project wants this tracked under the same discipline as shipped dependencies, add a pinned `requirements.txt` (for example `playwright==1.65.3`, the version used to run this review's baseline) alongside `src/e2e_test.py`.
+One adjacent, non-shipped item: `src/e2e_test.py` is a developer-only test harness that imports `playwright` to drive a real headless Chromium against the tool's `file://` URL. It is not part of the distributed tool a user runs, so it falls outside the SCA requirement above, but it is pinned in `requirements-dev.txt` (`playwright==1.65.3`) so a baseline re-run is reproducible.
 
 ## Security Notes
 
@@ -55,12 +55,11 @@ Assumptions and constraints
 
 Accepted risks and unfixed items
 
-- `src/e2e_test.py`'s `playwright` dependency is unpinned and unmanifested (see Dependencies). Not fixed here since it is dev-only tooling, not part of the shipped tool; recommend adding a pinned `requirements.txt` if the project wants it tracked.
 - `semgrep` (v1.188.0) is installed in this review's environment but segfaults (`semgrep-core exited with -11`) on every ruleset tried, including a minimal single-file scan, which appears to be an environment problem rather than a repo problem. SAST for this review was therefore a full manual line-by-line read of `src/app.js`, `src/generate_data_js.py`, and `src/e2e_test.py` against OWASP Top 10 / ASVS / Cheat Sheet Series categories, rather than an automated tool run. Recommend re-running semgrep (or an equivalent JS-aware SAST tool) in a working environment on the next review as a cross-check.
 
 Maintenance
 
-- Re-run the test baseline from the tool root: `pip install playwright && playwright install chromium`, then `python3 src/e2e_test.py`. It must print `ALL PASSED`.
+- Re-run the test baseline from the tool root: `pip install -r requirements-dev.txt && playwright install chromium`, then `python3 src/e2e_test.py`. It must print `ALL PASSED`.
 - Secrets: `detect-secrets scan community-tools/spvs-webapp-control-explorer` and, for history, a git-history secrets scanner such as `trufflehog filesystem <path>` or `gitleaks detect`.
 - SAST: re-read `src/app.js` against the three invariants documented at the top of that file (textContent only, CSSOM-only styling, untrusted-until-validated import/storage data) whenever those code paths change, and re-run an automated SAST tool (semgrep, eslint-plugin-security, or similar) if one is available in the execution environment.
 - Dependencies: this tool has none to re-check. If a CDN script, stylesheet, or `package.json` dependency is ever added, re-run the full Phase 2 SCA process from the task's review checklist against it before merging.
