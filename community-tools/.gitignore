@@ -1,0 +1,10 @@
+# Python byte-cache and test caches, anywhere under community-tools/.
+#
+# Each tool also ignores these locally, but a per-tool .gitignore stops
+# working the moment that folder is renamed or checked out away: the
+# ignore rules leave with it, and a subsequent `git add -A` happily
+# commits the orphaned caches left behind on disk. This file does not
+# move, so it catches them regardless.
+__pycache__/
+*.pyc
+.pytest_cache/
