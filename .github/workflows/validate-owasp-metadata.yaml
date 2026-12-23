@@ -1,0 +1,32 @@
+name: Validate OWASP entity metadata
+
+on:
+  pull_request:
+    paths:
+      - '*.owasp.yaml'
+  push:
+    paths:
+      - '*.owasp.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  validate-metadata:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # The validator only reads the checked-out metadata file; no git
+          # operations, so the token is not needed.
+          persist-credentials: false
+
+      - name: Validate metadata file
+        # OWASP/nest-schema v0.1.51
+        uses: owasp/nest-schema/.github/actions/validate@babaeef98aac15b24563994e7a23244cfb7abf32

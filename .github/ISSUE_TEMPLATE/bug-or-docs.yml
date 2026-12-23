@@ -1,0 +1,29 @@
+name: Bug or documentation issue
+description: Broken link, typo, build problem, or anything wrong outside the control set
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For problems with a control itself, use **Correct an existing control** instead.
+
+        To report a security vulnerability, do not open an issue. Follow
+        [SECURITY.md](https://github.com/OWASP/www-project-spvs/blob/main/SECURITY.md).
+
+  - type: input
+    id: location
+    attributes:
+      label: Where is it?
+      description: File path or URL.
+      placeholder: docs/stages.md, or https://owasp.org/projects/secure-pipeline-verification-standard-spvs
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong?
+      description: What you expected, and what you found instead.
+    validations:
+      required: true

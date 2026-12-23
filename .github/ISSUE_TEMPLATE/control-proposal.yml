@@ -1,0 +1,102 @@
+name: Propose a new control
+description: Suggest a verification requirement that does not exist in SPVS today
+title: "[Control] "
+labels: ["control-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for proposing a control. Accepted proposals are merged into
+        [`community-controls/`](https://github.com/OWASP/www-project-spvs/blob/main/community-controls/README.md)
+        and promoted into a future release; they do not go straight into a release
+        requirements file.
+
+        Before writing, please check the
+        [2.0 requirements](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS_2.0_-en_Requirements.csv)
+        for a control that already covers this, including implicitly.
+
+  - type: textarea
+    id: verifies
+    attributes:
+      label: What does this control verify?
+      description: Phrase it as a testable condition, starting with "Verify that...".
+      placeholder: Verify that ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which stage does it belong to?
+      options:
+        - V1 Plan
+        - V2 Develop
+        - V3 Integrate (CI)
+        - V4 Release (CD)
+        - V5 Operate
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: subcategory
+    attributes:
+      label: Sub-category
+      description: >
+        The sub-category this fits under, for example `V3.13 Integrity of Artifacts`.
+        If none fits, say so; that is useful signal.
+      placeholder: V3.13 Integrity of Artifacts
+    validations:
+      required: false
+
+  - type: textarea
+    id: threat
+    attributes:
+      label: What threat or risk does it address?
+      description: >
+        An OWASP CI/CD Top 10 reference (CICD-SEC-1 through CICD-SEC-10) is preferred.
+        A real incident this control would have caught or contained is even better.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: level
+    attributes:
+      label: Suggested level
+      options:
+        - "Level 1: baseline, every team should meet it"
+        - "Level 2: standard, the target for most organizations"
+        - "Level 3: advanced, regulated or high-risk environments"
+    validations:
+      required: true
+
+  - type: textarea
+    id: level_rationale
+    attributes:
+      label: Why that level?
+      description: What makes this baseline rather than advanced, or vice versa?
+    validations:
+      required: true
+
+  - type: textarea
+    id: mappings
+    attributes:
+      label: Compliance mappings
+      description: >
+        NIST 800-53 Rev. 5, NIST SSDF (SP 800-218 v1.1), OWASP CI/CD Top 10.
+        Best effort is fine; maintainers will refine them.
+      placeholder: |
+        NIST 800-53: SA-12; SR-4
+        NIST SSDF: PS.3.2
+        OWASP CI/CD Top 10: CICD-SEC-3
+    validations:
+      required: false
+
+  - type: textarea
+    id: testability
+    attributes:
+      label: How would someone verify this?
+      description: >
+        What evidence proves the control is met? If it can be automated, say how.
+    validations:
+      required: false

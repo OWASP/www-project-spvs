@@ -52,7 +52,7 @@ This is a community project. The more people who use it and contribute, the bett
 
 **Check out SPVS:**
 
-- OWASP Project: https://owasp.org/www-project-spvs/
+- OWASP Project: https://owasp.org/projects/secure-pipeline-verification-standard-spvs
 - GitHub: https://github.com/OWASP/www-project-spvs
 
 Try it on your pipeline. Open an issue. Start a discussion. We're listening.

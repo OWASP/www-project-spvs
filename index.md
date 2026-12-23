@@ -1,154 +1,216 @@
 ---
-
 layout: col-sidebar
-title: Secure Pipeline Verification Standard (SPVS)
-tags: spvs
+title: OWASP Secure Pipeline Verification Standard (SPVS)
+tags: spvs, pipeline-security, devsecops, ci-cd, supply-chain-security, verification-standard
 level: 2
-type: standards
-pitch: The Secure Pipeline Verification Standard (SPVS) Project goal is to develop a comprehensive standard that guides organizations in creating and maintaining secure software pipelines, encompassing the entire development and deployment lifecycle.
-headerimage: ./assets/images/SPVS_Banner.png
-
----
-![spvs](assets/images/SPVS_Banner.png)
-
-
+type: documentation
+pitch: SPVS is a verification standard for software delivery pipelines. It defines 291 testable controls across three maturity levels and five pipeline stages - Plan, Develop, Integrate, Release, and Operate - so teams can measure how secure their pipeline actually is, close the gaps that matter, and prove it to an auditor.
+headerimage: /assets/images/SPVS_Banner-2.0.png
 ---
 
-## **SPVS**
+![OWASP SPVS](https://raw.githubusercontent.com/OWASP/www-project-spvs/main/assets/images/SPVS_Banner-2.0.png)
 
-The **Secure Pipeline Verification Standard (SPVS)** is a **comprehensive, security-focused framework** designed to assess, enhance, and standardize the **security maturity of software delivery pipelines** across the full lifecycle: **Plan, Develop, Integrate, Release, and Operate**.
 
-SPVS delivers **structured, actionable controls** to help manage and mitigate risks tied to **code, artifacts, and operational environments**, embedding security from **inception through continuous operations**. It promotes a **proactive, security-first culture** that aligns with **compliance requirements**, ensures **artifact integrity**, and reinforces **operational resilience** within modern **DevSecOps** ecosystems.
+Your application code gets scanned, reviewed, and tested. The pipeline that builds and ships it usually does not. The **Secure Pipeline Verification Standard (SPVS)** fixes that. It is a checklist of **291 testable controls** covering everything between a developer's keyboard and production, organized into five stages and three maturity levels so you can start where you are and work upward.
 
-Built on a **multi-tiered maturity model**, SPVS allows teams to start with **baseline security practices** and progress toward **advanced, secure-by-design pipelines**. It is both **scalable and adaptable**, supporting diverse **cloud, hybrid, and on-premises** environments and aligning with methodologies like **Agile, DevOps**, and **Engineering**.
 
-By embedding security at every phase and continuously validating controls, SPVS transforms traditional software pipelines into **secure, resilient, and compliant systems**. It provides a **standardized, measurable approach** for organizations to **design, implement, and sustain secure pipelines**, serving as a **critical enabler** of long-term DevSecOps success.
+Think of it as the [ASVS](https://owasp.org/www-project-application-security-verification-standard/) for pipelines.
+
+
+* [Get the SPVS 2.0 controls (CSV)](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS_2.0_-en_Requirements.csv)
+* [How to use SPVS](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS_How_To_Use_SPVS.md)
+* [Join #owasp-spvs on Slack](https://owasp.slack.com/archives/C0AQW879656)
 
 ---
 
-## Check out SPVS 2.0!
-- [Release 2.0](2.0/OWASP_SPVS-2.0-Release_Notes.md)
+<br>
 
-## Useful Links
-* [Join us on Slack @ #owasp-spvs](https://owasp.slack.com/archives/C0AQW879656)
-* [GitHub Link](https://github.com/OWASP/www-project-spvs)
-* [Release 1.0 (Oct 2025)](https://github.com/OWASP/www-project-spvs/blob/main/1.6/OWASP_SPVS_1.0_-en_Requirements.csv)
-* [How to Contribute](https://github.com/OWASP/www-project-spvs/blob/main/CONTRIBUTING.md)
-* [How to Join the SPVS Team](https://github.com/OWASP/www-project-spvs/blob/main/JOINING_THE_TEAM.md)
+## Why Pipelines Are the Target
 
----
+Attackers worked out that compromising the pipeline that builds a thousand applications beats attacking a thousand applications. Sonatype tracked over 512,000 new malicious packages in 2024 alone, a 156% increase year over year. GitGuardian found 23.7 million new hardcoded secrets in public GitHub repositories in the same period.
 
-## **Goal**
 
-To provide a **robust suite of controls and best practices** that:
+The incidents follow the same shape, and each one hit a different part of the pipeline:
 
-* **Reduces the risk of attacks** and vulnerabilities across software pipelines.
-* **Improves artifact integrity**, build environment protection, and release assurance.
-* **Automates security validation and compliance** within software pipeline processes.
-* **Elevates security maturity** progressively through the SPVS stages.
+| Incident | What was compromised |
+|---|---|
+| SolarWinds (2020) | Build environment; backdoored updates reached 18,000 customers, undetected for nine months |
+| Codecov (2021) | A misconfigured Docker image let attackers alter an uploader script and exfiltrate CI secrets |
+| CircleCI (2023) | A stolen session cookie from an engineer's laptop; every customer had to rotate every secret |
+| XZ Utils (2024) | Maintainer trust, built patiently over two years before the backdoor landed |
+| tj-actions (2025) | A GitHub Action used by 23,000+ repositories, dumping secrets into public workflow logs |
 
-Ultimately, SPVS empowers organizations to deliver **secure, reliable, and compliant software**, efficiently and at scale.
 
----
+Most teams scan dependencies but never threat model the pipeline itself. They sign artifacts but leave release governance undefined. They monitor production but not the build environment. SPVS exists because pipeline security needs end-to-end coverage, and nothing else covered the whole span.
 
-## **Key Aspects of the SPVS Guide**
 
-The **Secure Pipeline Verification Standard (SPVS)** provides a structured, adaptable, and actionable framework that integrates security across all stages of the software pipeline: **Plan, Develop, Integrate, Release, and Operate**.
-
-### **1. Multilevel Control Framework**
-
-SPVS introduces a **tiered control structure** that aligns with organizational maturity levels.
-
-* Each control maps to specific pipeline stages and corresponding security objectives.
-* Enables teams to **adopt baseline controls** early and **progress toward advanced practices** as maturity increases.
-* Supports alignment with frameworks such as **CIS Benchmarks**, **OWASP ASVS**, and **cloud provider Well-Architected Frameworks**.
-
-### **2. Progressive Implementation Pathway**
-
-Provides a **stage-by-stage roadmap** for building secure pipelines.
-
-* Guides teams from foundational security principles in **Plan** and **Develop**, to advanced controls in **Integrate**, **Release**, and **Operate**.
-* Encourages **continuous improvement**, allowing incremental security adoption without disrupting delivery velocity.
-* Embeds **feedback loops** and **threat-informed iteration** for sustained enhancement.
-
-### **3. Customizable and Adaptable Controls**
-
-Delivers **flexible, environment-agnostic controls** tailored to diverse software delivery ecosystems.
-
-* Supports **multi-cloud**, **hybrid**, and **on-premises** architectures.
-* Adaptable to varied methodologies: **Agile, DevOps, DevSecOps, and Platform Engineering**.
-* Ensures **context-aware security integration** across tooling (e.g., GitHub Actions, GitLab software pipeline, Jenkins, Azure DevOps).
-
-### **4. Comprehensive Pipeline Coverage**
-
-Covers the **end-to-end software lifecycle**, embedding security throughout.
-
-* Focus areas include **secure code management**, **artifact integrity**, **build environment protection**, and **automated validation** within software pipeline.
-* Integrates **compliance monitoring**, **change control**, **incident response**, and **operational resilience**.
-* Reinforces **visibility and traceability** across all SPVS stages to ensure accountability and auditability.
-
-### **5. Actionable and Dynamic Resource**
-
-Acts as a **living framework** designed for **continuous evolution and measurable improvement**.
-
-* Offers **clear, actionable controls** that drive tangible security outcomes.
-* Promotes **automation**, **real-time assessment**, and **data-driven decision-making** for pipeline hardening.
-* Enables organizations of all sizes to **evaluate, benchmark, and elevate** their software pipeline security posture.
+* Further reading: [Pipeline Attacks Are Getting Worse](https://github.com/OWASP/www-project-spvs/blob/main/docs/articles/pipeline-attacks-are-getting-worse.md) and [Why We Created OWASP SPVS](https://github.com/OWASP/www-project-spvs/blob/main/docs/articles/why-we-created-spvs.md).
 
 ---
 
-## **SPVS Stages**
+<br>
 
-The **Secure Pipeline Verification Standard (SPVS)** enhances traditional **DevSecOps** and **DevOps** practices by embedding security principles into every phase of the software delivery lifecycle.
+## Who SPVS Is For
 
-### **1. Plan**
+**Platform and DevOps engineers** get a concrete backlog instead of "harden the pipeline". Each control names a condition you can verify and close.
 
-Define scope, objectives, and security requirements for each iteration.
+**Application security teams** get a shared vocabulary with the people who own the pipeline. "We fail V3.13.13" is a conversation; "your SBOM story is weak" is not.
 
-* Assess risks, establish baselines, and align with business and compliance goals.
-* Incorporate **feedback loops**, **postmortems**, **threat modeling**, and **lessons learned**.
-* Ensure continuous improvement in product quality and security posture.
+**Auditors and compliance teams** get traceable control IDs that already map to NIST 800-53, NIST SSDF, and the OWASP CI/CD Top 10, so pipeline evidence slots into an existing framework rather than sitting beside it.
 
-### **2. Develop**
-
-Build security into the code from the start.
-
-* Follow **secure coding standards** and perform **continuous code reviews**.
-* Integrate **automated vulnerability detection** tools during development.
-* Address issues early to reduce remediation costs and risk.
-
-### **3. Integrate**
-
-Securely integrate new code into the main codebase.
-
-* Enforce **security checkpoints** before deployment.
-* Perform **automated validation**, **artifact integrity checks**, and **environment hardening**.
-* Use **structured, repeatable security tests** and **compliance-aligned scans** to detect vulnerabilities early.
-
-### **4. Release**
-
-Ensure production-ready, secure, and compliant deployments.
-
-* Conduct **final security validations**, **compliance checks**, and **approvals**.
-* Use **automated, auditable pipelines** for minimal-risk releases.
-* Emphasize **artifact integrity**, **change control**, and **secure rollout strategies**.
-
-### **5. Operate**
-
-Maintain and protect production environments.
-
-* Implement **continuous monitoring**, **incident response**, and **patch management**.
-* Enforce **access control** and **operational resilience**.
-* Leverage **real-time visibility** and **anomaly detection** to ensure ongoing compliance and reliability.
+**Engineering leadership** gets a maturity scale. Level 1 is the baseline every team should meet, Level 2 is the target for most organizations, Level 3 is for regulated or high-risk environments. That makes pipeline security something you can plan and budget against.
 
 ---
 
-🔍 Why did the SPVS framework start a band? -> It already had great stage
+<br>
+
+## SPVS 2.0 at a Glance
+
+[SPVS 2.0](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS-2.0-Release_Notes.md) (November 2026) merges the original 1.0 standard with the 1.5 AI release and the 1.6 supply chain release into one requirements file, one numbering scheme, one structure.
+
+| Stage | Sub-categories | Controls | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|---|---|
+| V1 Plan | 9 | 64 | 28 | 28 | 8 |
+| V2 Develop | 7 | 39 | 13 | 25 | 1 |
+| V3 Integrate (CI) | 13 | 101 | 32 | 49 | 20 |
+| V4 Release (CD) | 10 | 42 | 7 | 22 | 13 |
+| V5 Operate | 9 | 45 | 5 | 22 | 18 |
+| **Total** | **48** | **291** | **85** | **146** | **60** |
+
+* Levels are cumulative: 85 controls apply at Level 1, 231 at Level 2, all 291 at Level 3.
+
+
+Every control is written as a `Verify that...` statement you can actually test, carries a short name usable in a ticket or audit finding, and is tagged by domain (`secrets`, `provenance`, `dependencies`, `ai-agent`, `access-control`, and 19 more) so you can filter the standard down to what your team owns.
+
+
+**127 of the 291 controls address AI in the pipeline**: agent runtime isolation, non-human identity governance, prompt injection handling at CI boundaries, deterministic tool authorization, model supply chain integrity, and AIBOM generation. That is not an add-on module; the AI controls sit next to the conventional ones in the stage where they apply.
+
+
+Compliance mappings ship in the same file:
+
+| Mapping | Coverage |
+|---|---|
+| NIST SP 800-53 Rev. 5 (Release 5.2.0) | all 291 controls |
+| NIST SSDF (SP 800-218 v1.1) | 220 controls |
+| OWASP Top 10 CI/CD Security Risks | 210 controls |
 
 ---
-## Code of Conduct
 
-We ask that all contributors to OWASP projects abide by our [Code of Conduct](https://owasp.org/www-policy/operational/code-of-conduct).
-This code outlines our expectations for behavior within the project community and helps us maintain a welcoming and inclusive environment for all contributors.
+<br>
 
-Thank you for your interest in contributing to an OWASP project. We appreciate your efforts to help us improve and grow our projects.
+## How to Use SPVS
+
+1. **Scope your pipeline.** List the source repositories, build and deployment systems, IaC and container tooling, environments, and the AI agents and assistants that now operate inside all of it.
+2. **Pick a target level.** Start at Level 1 if you are establishing basic hygiene; Level 2 once automation and verification are routine; Level 3 where you need external assurance.
+3. **Assess honestly.** Walk the controls at your target level and mark each one implemented, partially implemented, or not implemented, recording evidence and an owner. Use the control IDs so the result stays traceable.
+4. **Close the gaps, then re-verify.** Turn the misses into backlog items, prioritize by impact, and reassess after major tooling changes, annually, or ahead of a compliance assessment.
+
+
+Controls can also be expressed as policy-as-code in OPA, GitHub Actions, GitLab CI, or Jenkins, which is what turns SPVS from a one-time spreadsheet into something the pipeline enforces on every run.
+
+
+Each control has an ID in the form `<category>.<sub-category>.<requirement>`. In `V1.1.1`, for example, `V1` is the stage, `V1.1` is the sub-category, and the final number is the requirement. IDs are stable within a release, but 2.0 renumbered the controls carried over from 1.0, 1.5 and 1.6, so use the `source_version` and `source_req_id` columns to find where each one moved, and cite with a version prefix such as `v2.0-V1.1.1`.
+
+
+* The full walkthrough, with level definitions and worked scenarios, is in [How to Use SPVS](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS_How_To_Use_SPVS.md).
+
+---
+
+<br>
+
+## The Five Stages
+
+### V1 Plan
+
+Governance and the decisions made before any code is written: risk assessment, secure development policy, identity and access management, developer security training, endpoint hardening, approved developer tooling, source control hardening, and the AI asset inventory and AIBOM policy that later stages enforce against.
+
+
+### V2 Develop
+
+Security built into the code as it is written: pre-commit scanning (SAST, SCA, secret detection, IaC), security code review, credential hygiene on the developer's machine, third-party library screening, and unit tests that cover security-relevant paths. AI-generated code is held to exactly the same bar, with no review or scanning bypass for agent identities.
+
+
+### V3 Integrate (CI)
+
+The largest stage, and the one most teams underestimate. Build environment hardening, credential hygiene in CI, continuous security checks and branch protection, artifact integrity, SBOM generation, signed provenance attestation, plus the full set of controls for AI agents executing inside the pipeline: runtime isolation, federated identity, secret isolation, network allowlisting, and prompt input classification.
+
+
+### V4 Release (CD)
+
+Final security assessments, compliance checks, secure deployment practices, change control, and transition security. For AI systems, this adds adversarial testing and red teaming, model supply chain integrity, system prompt governance, and AIBOM generation as a release gate.
+
+
+### V5 Operate
+
+Access audits, patch management, real-time pipeline monitoring, detection, and incident response plans written specifically for pipeline compromise. For agents: observability and logging, blast radius limits, AIBOM drift reconciliation, and playbooks for agent compromise that let you suspend an agent identity without shutting down the whole pipeline.
+
+
+* Full sub-category detail is in the [Categories Overview](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS_Categories_Overview.md).
+
+---
+
+<br>
+
+## How SPVS Relates to Other Frameworks
+
+Supply chain security has no shortage of frameworks. Each addresses a real problem well, and each has a deliberately specific scope. SPVS does not replace them; it covers the span between them.
+
+
+| Framework | Focus |
+|---|---|
+| SLSA | Build provenance and artifact integrity |
+| S2C2F | Secure consumption of open source dependencies |
+| OWASP SCVS | Component verification and SBOM, for procurement and supplier evaluation |
+| SCITT | Transparency infrastructure: append-only ledgers and cryptographic receipts |
+| NIST C-SCRM | Enterprise-level supply chain risk governance |
+| OWASP CI/CD Top 10 | The ten highest-impact CI/CD risk categories |
+| **OWASP SPVS** | **End-to-end pipeline security, verifiable stage by stage** |
+
+
+They compose. Use SLSA for build provenance (it aligns with the SPVS Integrate and Release stages), S2C2F for dependency management (feeding Develop and Integrate), SCVS for component inventory and supplier evaluation, SCITT where you need auditable supply chain records, C-SCRM for enterprise governance, and SPVS to verify the pipeline end to end. You do not have to pick one.
+
+
+* The longer comparison is in [SPVS vs. Other Supply Chain Frameworks](https://github.com/OWASP/www-project-spvs/blob/main/docs/comparison.md).
+
+---
+
+<br>
+
+## Releases
+
+| Release | What it added |
+|---|---|
+| [2.0](https://github.com/OWASP/www-project-spvs/blob/main/2.0/OWASP_SPVS-2.0-Release_Notes.md), Nov 2026 (current) | 1.0, 1.5, and 1.6 unified into 291 controls, 48 sub-categories, control names, tags, source traceability, rebalanced levels, updated NIST and CI/CD Top 10 mappings |
+| [1.6](https://github.com/OWASP/www-project-spvs/blob/main/1.6/Release_Notes_OWASP_SPVS_1.6.md), Aug 2026 | Supply chain attack response, written from the TeamPCP, Shai-Hulud, Axios/OpenAI, Miasma, Mastra, and IDE extension incidents |
+| [1.5](https://github.com/OWASP/www-project-spvs/blob/main/1.5/Release_Notes_OWASP_SPVS_1.5-AI-Pipeline-Security.md), Apr 2026 | AI and agentic pipeline security, as a community feedback edition |
+| [1.0](https://github.com/OWASP/www-project-spvs/blob/main/1.0/1.0_Release_Notes.md), Oct 2025 | The original standard: five stages, three levels, NIST 800-53 mappings |
+
+
+1.0, 1.5, and 1.6 remain available for reference, but **new adopters should start at 2.0**; it supersedes all three.
+
+---
+
+<br>
+
+## Get Involved
+
+SPVS is a living standard, and the useful feedback comes from people running real pipelines.
+
+
+- **Propose a control.** New controls go through [`community-controls/`](https://github.com/OWASP/www-project-spvs/blob/main/community-controls/README.md), a staging file with a review and adoption lifecycle. Maintainers promote accepted proposals into a future release.
+- **Correct an existing one.** If a released control is wrong, unclear, or mismapped, the process is in [CONTRIBUTING.md](https://github.com/OWASP/www-project-spvs/blob/main/CONTRIBUTING.md).
+- **Tell us what broke.** What did we get right? What is missing? What does not survive contact with a real pipeline? [Open an issue](https://github.com/OWASP/www-project-spvs/issues).
+- **Join the team.** See [JOINING_THE_TEAM.md](https://github.com/OWASP/www-project-spvs/blob/main/JOINING_THE_TEAM.md), then come say hi in [#owasp-spvs](https://owasp.slack.com/archives/C0AQW879656) on OWASP Slack.
+- **Follow along.** [OWASP SPVS on LinkedIn](https://www.linkedin.com/company/owasp-spvs/).
+
+
+SPVS is published under [CC BY-SA 4.0](https://github.com/OWASP/www-project-spvs/blob/main/LICENSE.md). Use it, adapt it, build tooling on it.
+
+---
+
+### Code of Conduct
+
+We ask that all contributors to OWASP projects abide by our [Code of Conduct](https://owasp.org/www-policy/operational/code-of-conduct). This code outlines our expectations for behavior within the project community and helps us maintain a welcoming and inclusive environment for all contributors.
+
+
+🔍 Why did the SPVS framework start a band? It already had great stages.
