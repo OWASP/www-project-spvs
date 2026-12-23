@@ -6,4 +6,4 @@
 
 ### Licensing
 
-* SPVS is free to use under the [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) license.
+SPVS is free to use under the [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) license.
