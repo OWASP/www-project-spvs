@@ -181,6 +181,8 @@ Please do not open a public issue.
 
 SPVS is licensed under
 [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](LICENSE.md).
+Code in [`toolkit/`](toolkit/) is licensed under [Apache-2.0](toolkit/LICENSE), per the
+[OWASP projects policy](https://policy.owasp.org/operational/projects.html).
 
 ## Code of Conduct
 

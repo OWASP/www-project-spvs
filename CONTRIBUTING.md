@@ -9,11 +9,12 @@ Thank you for your interest in contributing to SPVS. We welcome all contribution
 | `2.0/` | The current release: requirements CSV, release notes, how-to, categories overview. |
 | `1.0/`, `1.5/`, `1.6/` | Superseded releases. **Locked.** See [RELEASE.md](RELEASE.md) and the `LOCKED.md` in each. |
 | `community-controls/` | Staging file for proposed new controls. Start here for a new control. |
+| `toolkit/` | Reference tools maintained by the project, showing how released controls can be checked against a real pipeline. **Not open for third-party tool submissions**, and licensed Apache-2.0 rather than CC BY-SA. See [toolkit/README.md](toolkit/README.md). |
 | `docs/` | Background and context: scope, principles, stages, audience, framework comparison, articles. Not version-specific. |
 | `assets/images/` | Banners and logos. |
 | `index.md`, `info.md`, `leaders.md`, `project.owasp.yaml` | **The live OWASP project page.** See below. |
 | `README.md`, `RELEASE.md`, `CONTRIBUTING.md` | Repository documentation. |
-| `.github/` | Issue and PR templates, and CI: metadata validation and the locked-release guard. |
+| `.github/` | Issue and PR templates, `CODEOWNERS`, and CI: metadata validation and the locked-release guard. |
 | `404.html`, `_config.yml`, `Gemfile` | Jekyll scaffolding. Rarely needs touching. |
 
 Link style differs by file, and it matters:
