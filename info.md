@@ -31,3 +31,7 @@
 
 * [Join OWASP Slack](https://owasp.org/slack/invite)
 * [Join #owasp-spvs](https://owasp.slack.com/archives/C0AQW879656)
+
+### Licensing
+
+SPVS is free to use under the [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) license.

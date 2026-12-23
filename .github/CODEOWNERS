@@ -1,0 +1,36 @@
+# Code owners for OWASP SPVS.
+#
+# Why this file exists
+#
+# Both workflows in this repository trigger on `pull_request`, and for that
+# event GitHub runs the workflow definition supplied by the pull request
+# itself. A pull request can therefore weaken, or delete, the very check it
+# is required to pass. Marking "Reject changes to locked releases" as a
+# required status check does not close that gap on its own.
+#
+# GitHub reads CODEOWNERS from the base branch, not from the pull request,
+# so a pull request cannot edit its way out of the review requirement below.
+# That is what makes this the right place to enforce it.
+#
+# This file has no effect until branch protection on `main` enables
+# "Require a pull request before merging" together with
+# "Require review from Code Owners". Please enable both when the status
+# checks are made required.
+
+# CI definitions: the locked-release guard and the metadata validator.
+/.github/workflows/ @fabasi-owasp @Cameron-w-owasp @eborysko
+
+# This file, and the issue and pull request templates.
+/.github/ @fabasi-owasp @Cameron-w-owasp @eborysko
+
+# Released control sets are frozen. The workflow enforces this on every pull
+# request; owner review is the backstop for when the workflow itself is the
+# thing being changed.
+/1.0/ @fabasi-owasp @Cameron-w-owasp @eborysko
+/1.5/ @fabasi-owasp @Cameron-w-owasp @eborysko
+/1.6/ @fabasi-owasp @Cameron-w-owasp @eborysko
+
+# Release policy, and the machine-readable project metadata that the
+# validator checks against the OWASP schema.
+/RELEASE.md @fabasi-owasp @Cameron-w-owasp @eborysko
+/project.owasp.yaml @fabasi-owasp @Cameron-w-owasp @eborysko

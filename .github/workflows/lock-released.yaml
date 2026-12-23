@@ -10,6 +10,14 @@ name: Lock released versions
 # SPVS V2.6 and V3.13.9 are about not taking unpinned third-party build dependencies,
 # and docs/articles/pipeline-attacks-are-getting-worse.md cites the tj-actions
 # compromise as a case study. Practising what the standard asks for.
+#
+# Known limitation: this triggers on `pull_request`, so GitHub runs the copy of
+# this file supplied by the pull request. A pull request can therefore weaken or
+# delete this check and still report success. Making it a required status check
+# does not close that gap. The mitigation is owner review on .github/workflows/,
+# declared in .github/CODEOWNERS, which GitHub reads from the base branch rather
+# than from the pull request. Branch protection on `main` must enable
+# "Require review from Code Owners" for that to take effect.
 
 on:
   pull_request:
