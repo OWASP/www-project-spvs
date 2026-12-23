@@ -138,12 +138,13 @@ For any `SKILL.md` in this repo:
   `spvs-cli-level1-checker/`, `spvs-skill-level1-self-assessment/`,
   `spvs-xlsx-audit-workbook/`. Someone scanning the directory should be
   able to tell what they are about to open without expanding it.
-- A tool folder is **self-contained**: its README,
-  its screenshots, and anything it generates live inside it. Someone
-  should be able to copy the folder out of this repo and still have
-  working docs. The only things a tool may reference outside itself are
-  the requirements CSV it generates from, `toolkit/LICENSE` for code, and
-  the repo `LICENSE.md` for control data and docs.
+- A tool folder is **self-contained**: its README, its license,
+  its screenshots, and anything it generates live inside it. A tool that
+  ships code carries a copy of `toolkit/LICENSE` as `LICENSE`, so someone
+  can copy the folder out of this repo and still have working docs and the
+  license terms. The only things a tool may reference outside itself are
+  the requirements CSV it generates from and the repo `LICENSE.md` for
+  control data and docs.
 - The entry point (an HTML file, a CLI's main script, etc.) stays at the
   tool's root; supporting CSS/JS/generator scripts that aren't the entry
   point live in `src/`.
