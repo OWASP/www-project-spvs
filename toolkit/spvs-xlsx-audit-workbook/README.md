@@ -86,10 +86,10 @@ one that matches how your team already works rather than running both.
   | K-N | Category ID, Sub-Category ID, Source Version, Source Req ID | provenance, **hidden by default** |
   | O-S | Status, Owner, Evidence / Link, Notes, Last Reviewed | **yours to fill in** |
 
-  A-N are generated from the CSV and locked. Status is a dropdown that
-  color-codes itself; Last Reviewed accepts a date. K-N ship hidden
-  because fourteen static columns before the first editable one makes the
-  sheet unusable — unhide them in Excel when you need them.
+  A-N are generated from the CSV. Status is a dropdown that color-codes
+  itself; Last Reviewed accepts a date. K-N ship hidden because fourteen
+  static columns before the first editable one makes the sheet unusable
+  — unhide them in Excel when you need them.
 - **Dashboard** — a KPI band plus live `COUNTIF`/`COUNTIFS` rollups by
   Status, Stage and Maturity Level, with a doughnut and two bar charts
   reading from the same cells. All of it recalculates as you fill in
@@ -104,12 +104,14 @@ The same rows, scrolled right to the crosswalks and the audit columns:
 `Last Reviewed` is not auto-stamped — this is a static spreadsheet, not an
 app, so update that column by hand when you change a control's Status.
 
-### A note on the locked columns
+### A note on the generated columns
 
-The Controls sheet is protected without a password so a stray paste can't
-overwrite the generated columns. That is a guard rail against accidents,
-**not a security control** — Excel removes sheet protection in two clicks,
-and it is not meant to stop anyone who wants to edit the file.
+A-N aren't sheet-protected. An earlier version locked them as a guard rail
+against stray pastes, but Excel cannot sort a range containing locked
+cells while a sheet is protected — even with "Sort" explicitly allowed —
+which silently broke the sortable table this README promises. Treat A-N
+as generated rather than enforced: hand-edits to them are lost the next
+time someone runs `generate_workbook.py`.
 
 ## Files
 

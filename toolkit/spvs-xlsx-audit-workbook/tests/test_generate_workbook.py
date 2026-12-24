@@ -88,6 +88,31 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("<f>", controls_xml)
         self.assertNotIn("<f ", controls_xml)
 
+    def test_last_reviewed_date_validation_uses_serial_numbers(self):
+        """Regression guard: XlsxWriter needs a datetime.date (converted to
+        a serial number) for a 'date'-type validation's minimum/maximum,
+        not a formula string. A formula string like "=DATE(1900,1,1)" gets
+        written verbatim and Excel does not evaluate it for this
+        validation type, so every real date entered is rejected.
+        """
+        out = Path(self._tmp_dir()) / "dates.xlsx"
+        gw.build(out)
+
+        controls_xml = _sheet_xml(out, "sheet2.xml")
+        self.assertIn("<formula1>1</formula1><formula2>109574</formula2>", controls_xml)
+
+    def test_controls_sheet_has_no_protection(self):
+        """Regression guard: sheet protection was removed because Excel
+        cannot sort a range containing locked cells on a protected sheet,
+        even with Sort explicitly allowed -- it silently broke the
+        sortable table this tool promises. Don't reintroduce it.
+        """
+        out = Path(self._tmp_dir()) / "unprotected.xlsx"
+        gw.build(out)
+
+        controls_xml = _sheet_xml(out, "sheet2.xml")
+        self.assertNotIn("<sheetProtection", controls_xml)
+
     def test_controls_headers_schema_snapshot(self):
         self.assertEqual(
             gw.CONTROLS_HEADERS,
