@@ -20,12 +20,13 @@ this review added a regression test for it rather than finding a gap.
 
 ## Dependencies
 
-Repo license for this tool: CC BY-SA 4.0 (root `LICENSE.md`, declared for
-"the entire project content"). Note: this is a content license, not one
-designed for software distribution (no explicit patent grant, and
-ambiguous ShareAlike scope once code is compiled or redistributed as a
-program) -- see Accepted risks below. XlsxWriter's BSD-2-Clause license is
-permissive and compatible regardless of how that ambiguity is resolved.
+Repo license for this tool: Apache-2.0 (`toolkit/LICENSE`, a copy of which
+ships as this tool's own `LICENSE`). Root `LICENSE.md` covers docs and
+control data under CC BY-SA 4.0, with source code under `toolkit/`
+carved out to Apache-2.0 -- the licensing-mismatch risk this review
+originally flagged was resolved by that split landing in #46.
+XlsxWriter's BSD-2-Clause license is permissive and compatible with
+Apache-2.0.
 
 Data collected 2026-12-09. Support criteria: at least one commit in the
 last 3 months, at least one published release in the last 3 months, and a
@@ -58,7 +59,6 @@ Assumptions and constraints
 - The Controls sheet's unprotected-without-a-password sheet protection is intentional, documented in this tool's own README as a guard rail against accidental edits, not a security control.
 
 Accepted risks and unfixed items
-- Root `LICENSE.md` applies CC BY-SA 4.0, a Creative Commons content license, to `generate_workbook.py` as well as the documentation content, with no separate code license or SPDX headers. This is a licensing inconsistency worth a maintainer decision (for example, dual-licensing code under a standard OSI license), but relicensing is not a change this review made.
 - The generated `.xlsx` is written with the OS's default file permissions; no explicit permission tightening was added. Acceptable because the file holds no credentials and is meant to be opened and shared by the auditor.
 
 Maintenance
