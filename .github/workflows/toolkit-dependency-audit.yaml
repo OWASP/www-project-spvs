@@ -1,0 +1,48 @@
+name: Toolkit dependency audit
+
+on:
+  pull_request:
+    paths:
+      - 'toolkit/**/requirements*.txt'
+      - '.github/workflows/toolkit-dependency-audit.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'toolkit/**/requirements*.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Only reads requirements files; no git operations needed.
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Run pip-audit over every toolkit requirements file
+        run: |
+          set -euo pipefail
+          # Not pinned: a vulnerability scanner should run with current
+          # advisory data, unlike a production dependency.
+          pip install --quiet pip-audit
+          status=0
+          for req in $(find toolkit -name 'requirements*.txt' | sort); do
+            echo "::group::pip-audit $req"
+            pip-audit -r "$req" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
