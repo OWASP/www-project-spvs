@@ -17,9 +17,10 @@ meet the SPVS 2.0 Level 1 dependency controls:
 
 - Versions are pinned exactly in the manifest or a lockfile (V2.6.3), and
   installs use the lockfile as written (V3.1.7).
-- Every change is scanned for known vulnerabilities before merge (V3.7.4).
-  No tool here has dependencies yet, so there is no scanning workflow in the
-  repository today; it lands with the first tool that needs one.
+- Every change is scanned for known vulnerabilities before merge (V3.7.4),
+  via `.github/workflows/toolkit-dependency-audit.yaml`, which runs
+  `pip-audit` over every `toolkit/**/requirements*.txt` on any pull
+  request or push that touches one.
 
 Before adding a dependency, check it against the V2.6.5 risk signals
 (install scripts, low maintainer count, a recent maintainer or ownership
