@@ -56,7 +56,7 @@ Secrets
 Assumptions and constraints
 - The tool has no server component, so bind-address, Origin/Host validation, CSRF, and DNS-rebinding controls do not apply.
 - No public behavior was changed: the CLI (`--demo` flag only), output file format, sheet layout, and data schema are unchanged from before this review.
-- The Controls sheet's unprotected-without-a-password sheet protection is intentional, documented in this tool's own README as a guard rail against accidental edits, not a security control.
+- The Controls sheet has no sheet protection. An earlier version protected it as a guard rail against stray pastes, but that silently broke sorting (Excel cannot sort a range containing locked cells on a protected sheet, even with Sort explicitly allowed), so it was removed. This has no effect on the threat model: the protection was never a security control.
 
 Accepted risks and unfixed items
 - The generated `.xlsx` is written with the OS's default file permissions; no explicit permission tightening was added. Acceptable because the file holds no credentials and is meant to be opened and shared by the auditor.

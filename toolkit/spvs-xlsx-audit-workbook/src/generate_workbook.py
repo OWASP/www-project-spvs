@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from datetime import date
 from pathlib import Path
 
 import xlsxwriter
@@ -290,8 +291,10 @@ def _build_formats(workbook: xlsxwriter.Workbook) -> dict:
         "doc_title": workbook.add_format({"bold": True, "font_size": 16, "font_color": INK}),
         "doc_head": workbook.add_format({"bold": True, "font_size": 11, "font_color": ACCENT}),
         "doc_body": workbook.add_format({"text_wrap": True, "valign": "top"}),
-        # Controls sheet. Locked is the XlsxWriter default; the audit columns
-        # are explicitly unlocked so sheet protection leaves them editable.
+        # Controls sheet formats. The "editable" ones below carry
+        # locked=False purely as self-documentation of which columns are
+        # meant for a human to fill in -- there's no sheet protection to
+        # enforce it (see _build_controls_sheet).
         "wrap": workbook.add_format({"text_wrap": True, "valign": "top"}),
         "centered": workbook.add_format({"align": "center", "valign": "top"}),
         "editable": workbook.add_format({"locked": False, "valign": "top"}),
@@ -361,10 +364,10 @@ def _build_instructions_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: i
         ("doc_head", "What you can and cannot edit"),
         ("doc_body",
          f"Columns {col_letter(CONTROL_COLUMNS[0][0])}-{col_letter(CONTROL_COLUMNS[-1][0])} are "
-         "generated from the official SPVS 2.0 requirements CSV and are locked. The "
-         "Controls sheet is protected without a password purely to stop accidental edits -- it is a "
-         "guard rail, not a security control, and Excel will let you turn it off in two clicks. If the "
-         "standard changes, regenerate this file with generate_workbook.py rather than editing rows."),
+         "generated from the official SPVS 2.0 requirements CSV. The sheet isn't locked against "
+         "editing them -- that turned out to conflict with sorting -- so this is a convention, not an "
+         "enforced rule: if the standard changes, regenerate this file with generate_workbook.py "
+         "rather than hand-editing rows, or your edits will be lost on the next regeneration anyway."),
         ("doc_body", ""),
         ("doc_head", "Tips"),
         ("doc_body",
@@ -388,9 +391,6 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
 
     hidden_by_index = {col_index(h): hidden for h, _, _, hidden in CONTROL_COLUMNS}
     for idx, width in enumerate(COLUMN_WIDTHS):
-        # Applying the editable format at column level is what makes the
-        # audit range writable once sheet protection is on; everything else
-        # stays locked by XlsxWriter's default.
         options = {"hidden": 1} if hidden_by_index.get(idx) else None
         if idx == NOTES_COL:
             ws.set_column(idx, idx, width, fmt["editable_wrap"], options)
@@ -461,8 +461,13 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
         {
             "validate": "date",
             "criteria": "between",
-            "minimum": "=DATE(1900,1,1)",
-            "maximum": "=DATE(2199,12,31)",
+            # XlsxWriter needs an actual date object here, not a formula
+            # string: "=DATE(...)" gets written verbatim into formula1/
+            # formula2, which Excel does not evaluate for this validation
+            # type, so every real date entered was rejected. A date object
+            # is converted to the correct serial number instead.
+            "minimum": date(1900, 1, 1),
+            "maximum": date(2199, 12, 31),
             "error_title": "Invalid date",
             "error_message": "Enter a date, e.g. 2026-03-01.",
             # Free text here would break any attempt to sort or filter by
@@ -503,21 +508,13 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
     ws.set_header("&L&\"Calibri,Bold\"SPVS 2.0 Audit Workbook&RControls")
     ws.set_footer("&LGenerated from the OWASP SPVS 2.0 requirements CSV&RPage &P of &N")
 
-    # Guard rail, not a security control: stops a stray paste from
-    # overwriting generated columns. No password -- a password here would
-    # imply a protection this does not provide, and Excel removes sheet
-    # protection without one in two clicks regardless.
-    ws.protect(
-        "",
-        {
-            "sort": True,
-            "autofilter": True,
-            "select_locked_cells": True,
-            "select_unlocked_cells": True,
-            "format_columns": True,
-            "format_rows": True,
-        },
-    )
+    # Deliberately not calling ws.protect() here. It was meant as a guard
+    # rail against stray pastes into the generated columns, but Excel
+    # cannot sort a range containing locked cells while a sheet is
+    # protected -- even with "Sort" explicitly allowed in the protection
+    # options -- and columns A-N are locked. That silently broke the
+    # sortable table this sheet promises everywhere else, for a
+    # protection that was never a security control to begin with.
 
 
 def _status_formula(status: str, total: int) -> str:
