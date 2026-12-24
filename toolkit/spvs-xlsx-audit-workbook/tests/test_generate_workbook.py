@@ -60,8 +60,29 @@ class BuildTests(unittest.TestCase):
         formula -- classic spreadsheet/CSV injection. A live formula
         anywhere on this sheet means that guarantee broke.
         """
-        out = Path(self._tmp_dir()) / "formula_check.xlsx"
-        gw.build(out, demo=True)
+        tmp = Path(self._tmp_dir())
+        out = tmp / "formula_check.xlsx"
+        # The real CSV has no cell starting with = + - or @, so build from a
+        # copy that does.
+        with gw.SOURCE_CSV.open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            fieldnames, rows = reader.fieldnames, list(reader)
+        rows[0]["req_description"] = '=HYPERLINK("http://example.invalid","x")'
+        rows[1]["req_name"] = "+SUM(1,1)"
+        rows[2]["tags"] = "-2+3"
+        rows[3]["OWASP_CICD_Top10"] = "@SUM(1,1)"
+        hostile = tmp / "hostile.csv"
+        with hostile.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+
+        original_source = gw.SOURCE_CSV
+        gw.SOURCE_CSV = hostile
+        try:
+            gw.build(out, demo=True)
+        finally:
+            gw.SOURCE_CSV = original_source
 
         controls_xml = _sheet_xml(out, "sheet2.xml")
         self.assertNotIn("<f>", controls_xml)
