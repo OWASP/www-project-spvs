@@ -461,8 +461,8 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
         {
             "validate": "date",
             "criteria": "between",
-            "minimum": "1900-01-01",
-            "maximum": "2199-12-31",
+            "minimum": "=DATE(1900,1,1)",
+            "maximum": "=DATE(2199,12,31)",
             "error_title": "Invalid date",
             "error_message": "Enter a date, e.g. 2026-03-01.",
             # Free text here would break any attempt to sort or filter by
