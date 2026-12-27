@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   validate-metadata:
+    name: Validate metadata
     runs-on: ubuntu-latest
 
     steps:
