@@ -1,0 +1,147 @@
+name: Pipeline definition scan
+
+# Static analysis of this repository's own CI definitions.
+#
+# SPVS V3.1.9 asks that "every change to a pipeline or workflow file is scanned
+# by an automated tool before it's merged, checking for unsafe triggers,
+# unescaped external input in commands, and permissions broader than needed".
+# That is a description of what zizmor checks. Workflow files are the only
+# pipeline-as-code in this repository, so this job is also what V3.7.10-V3.7.12
+# (IaC scanning in CI, tool and ruleset currency) apply to here.
+#
+# This is not hypothetical for this repository: toolkit/DEVELOPMENT.md records,
+# in bold, that a ${{ }} expression was once interpolated straight into a `run:`
+# body in a shipped action. zizmor's template-injection audit is the check that
+# would have caught it.
+#
+# It runs weekly as well as on changes because new zizmor rules find problems
+# in workflow files that have not been touched in months.
+
+on:
+  schedule:
+    - cron: '43 6 * * 1'
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/dependabot.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/dependabot.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read # Workflow-wide minimum; each job widens only what it needs.
+
+concurrency:
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # zizmor ships to PyPI, so it is pinned the way every other Python dependency
+  # in this repository is -- an exact version from the official registry, per
+  # toolkit/DEVELOPMENT.md. actionlint ships only release binaries, so it gets
+  # the pinned-digest treatment instead.
+  ZIZMOR_VERSION: 1.33.1
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+
+jobs:
+  zizmor:
+    name: Workflow security audit (zizmor)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Reads the workflow and action definitions being audited.
+      actions: read # upload-sarif reads this run's own metadata.
+      security-events: write # Publishes SARIF as code-scanning alerts.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Install zizmor
+        env:
+          VERSION: ${{ env.ZIZMOR_VERSION }}
+        run: pip install --quiet "zizmor==${VERSION}"
+
+      - name: Audit workflow definitions
+        env:
+          SARIF: ${{ github.workspace }}/sarif/zizmor__repository.sarif
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "${SARIF}")"
+
+          # --offline keeps the audit from depending on the GitHub API, at the
+          # cost of the online-only audits. Not used: the token-permission and
+          # unpinned-action audits that matter most here benefit from the API,
+          # and this job already has a read-scoped token.
+          #
+          # zizmor exits 0 when writing SARIF regardless of findings -- the
+          # results are in the file, not the exit code -- so the file check
+          # below is the only thing that can tell a clean audit from a crashed
+          # one. Report-only is intended here; see SECURITY_SCANNING.md.
+          zizmor --format sarif --persona pedantic . > "${SARIF}"
+
+          if [ ! -s "${SARIF}" ]; then
+            echo "::error::zizmor wrote no SARIF. Treating as a failed audit rather than a clean result."
+            exit 1
+          fi
+          python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${SARIF}"
+
+          # Surface the count in the log; the detail lives in code scanning.
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("zizmor findings:", sum(len(r.get("results") or []) for r in d.get("runs") or []))' "${SARIF}"
+
+      - name: Stamp code-scanning category
+        run: python3 .github/scripts/stamp_sarif.py sarif
+
+      - name: Upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sarif
+
+  actionlint:
+    name: Workflow correctness (actionlint)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Reads the workflows being linted; actionlint reports to the job log only, so no write scope is needed.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint
+        uses: ./.github/actions/verified-download # zizmor: ignore[self-repository]
+        with:
+          url: https://github.com/rhysd/actionlint/releases/download/v${{ env.ACTIONLINT_VERSION }}/actionlint_${{ env.ACTIONLINT_VERSION }}_linux_amd64.tar.gz
+          sha256: ${{ env.ACTIONLINT_SHA256 }}
+          dest: ${{ runner.temp }}/actionlint.tar.gz
+
+      - name: Lint workflow definitions
+        env:
+          ARCHIVE: ${{ runner.temp }}/actionlint.tar.gz
+          BIN_DIR: ${{ runner.temp }}/bin
+        run: |
+          set -euo pipefail
+          mkdir -p "${BIN_DIR}"
+          tar -xzf "${ARCHIVE}" -C "${BIN_DIR}" actionlint
+
+          # actionlint catches a different class of problem from zizmor: broken
+          # expressions, invalid `runs-on` values, shellcheck findings inside
+          # `run:` bodies. A workflow that does not parse cannot enforce
+          # anything, so this is a security control by proxy.
+          #
+          # Report-only for now, like every other scanner here. actionlint is
+          # the cheapest one to make blocking later -- see SECURITY_SCANNING.md.
+          "${BIN_DIR}/actionlint" -color || true

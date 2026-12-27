@@ -1,0 +1,124 @@
+# Dependabot configuration for OWASP SPVS.
+#
+# The scan workflows report vulnerabilities; this is what closes them. Together
+# they cover SPVS V2.3.14 (third-party library patch currency), V3.7.2/V3.7.5
+# (scanning tools run a supported, current version) and V5.3.2 (continuous
+# monitoring of dependencies against vulnerability feeds).
+#
+# Scope note: the scanner *binaries* -- OpenGrep, OSV-Scanner, gitleaks,
+# actionlint -- are pinned by digest in the workflows and are not visible to
+# Dependabot. They are bumped by hand at each SPVS release, the cadence
+# toolkit/DEVELOPMENT.md already sets for dependency re-checks. See
+# SECURITY_SCANNING.md.
+#
+# Conventions used below, each for a reason worth stating:
+#
+# - `directories` (plural) supports `*` and `**` globs; `directory` (singular)
+#   does not. The globs are what let a new tool folder be covered without
+#   editing this file -- but only if its manifest sits at <tool>/src/, which is
+#   the layout toolkit/DEVELOPMENT.md specifies. A manifest at a tool's root is
+#   still scanned by OSV-Scanner but gets no updates from here, and nothing
+#   reports that absence.
+# - Security and version updates are grouped separately. Sharing one group
+#   would let an advisory fix wait behind a batch of routine bumps.
+# - A 7-day cooldown is set on version updates, lengthened to 14 for major
+#   versions. Dependabot's own default is 3 days, which is shorter than the
+#   window in which a compromised or malicious release is typically spotted and
+#   yanked -- the risk SPVS V2.6.5 asks to be assessed before taking a
+#   dependency. Waiting a week means such a release is usually gone before it
+#   reaches a pull request. Crucially this costs nothing in responsiveness to
+#   real vulnerabilities: cooldown applies to version updates only, and security
+#   updates still open immediately.
+# - All Dependabot configuration must live in this one file on the default
+#   branch; GitHub does not support multiple dependabot.yml files.
+
+version: 2
+
+updates:
+  # ---------- GitHub Actions ----------
+  #
+  # This is the entry that keeps the full-SHA action pins in every workflow
+  # from going stale, which is what makes SPVS V3.13.8 (pinned external build
+  # steps) sustainable rather than a one-off. Dependabot finds
+  # .github/workflows and .github/actions from "/" on its own.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "ci"
+    groups:
+      # One pull request for all action bumps. Reviewing eight SHA changes
+      # together is strictly easier than eight pull requests, and the blast
+      # radius of an action bump is the CI run that follows it.
+      actions:
+        patterns:
+          - "*"
+
+  # ---------- Python, per tool ----------
+  - package-ecosystem: pip
+    directories:
+      - "/toolkit/*/src"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "toolkit"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+      pip-version:
+        applies-to: version-updates
+        patterns:
+          - "*"
+
+  # ---------- npm, per tool ----------
+  #
+  # The visualizer commits a package-lock.json, which is what gives OSV-Scanner
+  # anything to read: it resolves a manifest as written, and there is no npm
+  # equivalent of pip-audit's transitive resolution in these workflows. For npm
+  # the lockfile is the coverage.
+  - package-ecosystem: npm
+    directories:
+      - "/toolkit/*/src"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "toolkit"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+      npm-version:
+        applies-to: version-updates
+        patterns:
+          - "*"

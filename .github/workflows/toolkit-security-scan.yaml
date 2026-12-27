@@ -1,0 +1,417 @@
+name: Toolkit security scan
+
+# Static analysis and dependency scanning for every tool under toolkit/, plus
+# the triage that turns findings into one tracked issue per tool.
+#
+# Design notes that are easy to undo by accident:
+#
+# 1. One scan definition, two consequences. The same jobs run on a pull request
+#    and on the weekly schedule; only the reporting differs. Splitting them into
+#    separate workflows is how the merge gate and the weekly sweep drift apart.
+#
+# 2. Findings never fail a job; a broken scanner always does. Report-only is
+#    not the same as fail-open. OSV-Scanner in particular exits non-zero both
+#    when it finds vulnerabilities and when the scan itself fails, so every
+#    scanner step asserts that its output file exists and parses before moving
+#    on -- otherwise a crashed scanner reports a clean bill of health.
+#
+# 3. No matrix, and no folder-discovery job: the jobs loop over toolkit/*/,
+#    which is the discovery. A new tool folder is scanned with no edit here. A
+#    matrix would name each folder as its own check, at the cost of fetching the
+#    160 MB OpenGrep binary once per folder instead of once.
+#
+# 4. Values reach `run:` bodies through `env:`, never as inline ${{ }}. See
+#    toolkit/DEVELOPMENT.md; this repository has shipped that bug once.
+#
+# SPVS controls: V3.7.1-V3.7.6 (first-party and dependency scanning in CI, tool
+# and ruleset currency), V3.7.20 (scanner integrity), V5.4.3 (alert triage).
+# Full rationale: SECURITY_SCANNING.md.
+
+on:
+  schedule:
+    # Mondays 06:17 UTC. Off-the-hour deliberately: scheduled workflows queue
+    # behind everyone else's on the hour.
+    - cron: '17 6 * * 1'
+  pull_request:
+    paths:
+      - 'toolkit/**'
+      - '.github/opengrep/**'
+      - '.github/scripts/**'
+      - '.github/actions/verified-download/**'
+      - '.github/workflows/toolkit-security-scan.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'toolkit/**'
+      - '.github/opengrep/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read # Workflow-wide minimum; each job widens only what it needs.
+
+concurrency:
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a scheduled run: the triage job reads the open-issue list and
+  # writes to it, and cancelling one mid-flight can leave a scope's issue
+  # half-updated or let the next run create a duplicate.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned tool and ruleset versions. Bump these together with the digests, and
+  # re-run the fixture checks in SECURITY_SCANNING.md before committing.
+  #
+  # SPVS V3.7.2/V3.7.5 ask that scanning tools run a supported version updated
+  # within a defined timeframe; these are re-resolved at each SPVS release. The
+  # digests satisfy V3.7.20 and V2.6.2 -- see .github/actions/verified-download.
+  OPENGREP_VERSION: v2.2.0
+  OPENGREP_SHA256: c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
+  OSV_SCANNER_VERSION: v2.8.1
+  OSV_SCANNER_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+  # gitlab-org/security-products/sast-rules. Pinned to a commit, not a tag:
+  # this repository has no release tags, and a branch name is not a pin.
+  SAST_RULES_SHA: 33f1b38cd66c74655cf5b12fc0e3dec303804fb9
+
+jobs:
+  sast:
+    name: SAST (OpenGrep)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Reads the tree and the pinned rules; writes nothing to it.
+      actions: read # upload-sarif reads this run's own metadata.
+      security-events: write # Publishes SARIF as code-scanning alerts. Narrowest write scope that can; cannot touch code, issues or releases.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The scan only reads the tree. Leaving the token in .git/config would
+          # be needless exposure on a job that evaluates PR-controlled content.
+          persist-credentials: false
+
+      - name: Install OpenGrep
+        uses: ./.github/actions/verified-download # zizmor: ignore[self-repository]
+        with:
+          url: https://github.com/opengrep/opengrep/releases/download/${{ env.OPENGREP_VERSION }}/opengrep_linux_x86
+          sha256: ${{ env.OPENGREP_SHA256 }}
+          dest: ${{ runner.temp }}/bin/opengrep
+          executable: 'true'
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+
+      - name: Verify OpenGrep release provenance
+        # The pinned digest above already proves we got the artifact we
+        # reviewed. This proves that artifact was built by OpenGrep's own
+        # release workflow rather than uploaded by hand, which the digest alone
+        # cannot tell us. OpenGrep signs keyless from GitHub Actions, so the
+        # certificate identity is the workflow path itself.
+        env:
+          VERSION: ${{ env.OPENGREP_VERSION }}
+          BINARY: ${{ runner.temp }}/bin/opengrep
+          TEMP_DIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/opengrep/opengrep/releases/download/${VERSION}"
+          curl --fail --silent --show-error --location --retry 3 \
+               --output "${TEMP_DIR}/opengrep.sig" "${base}/opengrep_linux_x86.sig"
+          curl --fail --silent --show-error --location --retry 3 \
+               --output "${TEMP_DIR}/opengrep.cert" "${base}/opengrep_linux_x86.cert"
+
+          cosign verify-blob \
+            --signature "${TEMP_DIR}/opengrep.sig" \
+            --certificate "${TEMP_DIR}/opengrep.cert" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity-regexp '^https://github\.com/opengrep/opengrep/\.github/workflows/.+@refs/' \
+            "${BINARY}"
+
+      - name: Fetch SAST rules at the pinned commit
+        # Only the license-clean paths are kept. sast-rules mixes four license
+        # regimes; rules/lgpl-cc is LGPL-2.1 + Commons Clause (not OSI) and
+        # rules/gitlab is the GitLab Enterprise Edition license. Both are
+        # deleted rather than merely left out of --config, so that if one is
+        # ever added back to a config line by mistake the scan fails on a
+        # missing directory instead of quietly applying a rule we have no
+        # license for. See .github/opengrep/README.md.
+        env:
+          RULES_SHA: ${{ env.SAST_RULES_SHA }}
+          RULES_DIR: ${{ runner.temp }}/sast-rules
+        run: |
+          set -euo pipefail
+          mkdir -p "${RULES_DIR}"
+          cd "${RULES_DIR}"
+          git init --quiet .
+          git remote add origin https://gitlab.com/gitlab-org/security-products/sast-rules.git
+          git fetch --quiet --depth 1 origin "${RULES_SHA}"
+          git checkout --quiet FETCH_HEAD
+
+          rm -rf rules/lgpl-cc rules/gitlab
+
+          for excluded in rules/lgpl-cc rules/gitlab; do
+            if [ -e "${excluded}" ]; then
+              echo "::error::${excluded} still present after removal; refusing to scan."
+              exit 1
+            fi
+          done
+          echo "Rules at ${RULES_SHA}, license-incompatible paths removed."
+
+      - name: Scan each toolkit folder
+        env:
+          OPENGREP: ${{ runner.temp }}/bin/opengrep
+          RULES_DIR: ${{ runner.temp }}/sast-rules
+          SARIF_DIR: ${{ github.workspace }}/sarif
+        run: |
+          set -euo pipefail
+          mkdir -p "${SARIF_DIR}"
+
+          # --taint-intrafile widens taint tracking from a single function to
+          # the whole file. 27 of the GitLab rules in use are taint-mode --
+          # Python SQL injection and JavaScript XSS among them -- and without
+          # it they only catch a source and sink that sit in the same function.
+          # They would still report success, just having checked much less.
+          #
+          # --skip-invalid-configs covers one upstream rule whose
+          # metavariable-regex field OpenGrep does not recognise: it is logged
+          # and skipped rather than aborting the whole run.
+          #
+          # --no-error keeps findings from failing the job. Scan failures still
+          # do, via the output assertion below.
+          scanned=0
+          for dir in toolkit/*/; do
+            [ -d "${dir}" ] || continue
+            scope="$(basename "${dir}")"
+            out="${SARIF_DIR}/opengrep__${scope}.sarif"
+
+            echo "::group::opengrep ${scope}"
+            if ! "${OPENGREP}" scan \
+                  --config "${RULES_DIR}/python" \
+                  --config "${RULES_DIR}/javascript" \
+                  --config "${RULES_DIR}/rules/lgpl" \
+                  --config .github/opengrep \
+                  --taint-intrafile \
+                  --skip-invalid-configs \
+                  --no-rewrite-rule-ids \
+                  --no-error \
+                  --timeout 300 \
+                  --exclude node_modules --exclude dist --exclude __pycache__ \
+                  --sarif-output "${out}" \
+                  "${dir}"; then
+              echo "::error::OpenGrep failed while scanning ${scope}."
+              exit 1
+            fi
+            echo "::endgroup::"
+
+            if [ ! -s "${out}" ]; then
+              echo "::error::OpenGrep wrote no SARIF for ${scope}. Treating as a scan failure rather than a clean result."
+              exit 1
+            fi
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${out}"
+            scanned=$((scanned + 1))
+          done
+
+          if [ "${scanned}" -eq 0 ]; then
+            echo "::warning::No folders found under toolkit/; nothing was scanned."
+          fi
+          echo "Scanned ${scanned} folder(s)."
+
+      - name: Stamp code-scanning categories
+        run: python3 .github/scripts/stamp_sarif.py sarif
+
+      - name: Upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          # One upload for the whole directory; each file declares its own
+          # category via the step above, which is what GitHub requires when a
+          # directory is uploaded.
+          sarif_file: sarif
+
+      - name: Upload SARIF for triage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sast-sarif
+          path: sarif
+          if-no-files-found: warn
+          retention-days: 7
+
+  sca:
+    name: SCA (OSV-Scanner, pip-audit)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Reads the manifests and lockfiles under toolkit/.
+      actions: read # upload-sarif reads this run's own metadata.
+      security-events: write # Publishes SARIF as code-scanning alerts.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Install OSV-Scanner
+        uses: ./.github/actions/verified-download # zizmor: ignore[self-repository]
+        with:
+          url: https://github.com/google/osv-scanner/releases/download/${{ env.OSV_SCANNER_VERSION }}/osv-scanner_linux_amd64
+          sha256: ${{ env.OSV_SCANNER_SHA256 }}
+          dest: ${{ runner.temp }}/bin/osv-scanner
+          executable: 'true'
+
+      - name: Scan each toolkit folder for known vulnerabilities
+        env:
+          OSV_SCANNER: ${{ runner.temp }}/bin/osv-scanner
+          SARIF_DIR: ${{ github.workspace }}/sarif
+        run: |
+          set -euo pipefail
+          mkdir -p "${SARIF_DIR}"
+
+          for dir in toolkit/*/; do
+            [ -d "${dir}" ] || continue
+            scope="$(basename "${dir}")"
+            out="${SARIF_DIR}/osv-scanner__${scope}.sarif"
+
+            echo "::group::osv-scanner ${scope}"
+            # osv-scanner exits non-zero both when it finds vulnerabilities and
+            # when the scan fails, and the two cannot be told apart from the
+            # exit code. A failed scan writes no results file, so that -- not
+            # the exit code -- is what distinguishes them. Getting this wrong
+            # turns a crashed scanner into a passing check; google's own
+            # reusable workflow carries the same guard for the same reason.
+            set +e
+            "${OSV_SCANNER}" scan source --recursive "${dir}" \
+              --format sarif --output-file "${out}"
+            scan_status=$?
+            set -e
+            echo "::endgroup::"
+
+            if [ ! -s "${out}" ]; then
+              echo "::error::OSV-Scanner exited ${scan_status} and wrote no SARIF for ${scope}. Treating as a scan failure rather than a clean result."
+              exit 1
+            fi
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${out}"
+          done
+
+      - name: Audit resolved Python dependency trees
+        # Kept alongside OSV-Scanner rather than replaced by it. OSV-Scanner
+        # reads a manifest as written; pip-audit resolves the transitive tree,
+        # so it sees vulnerabilities in dependencies-of-dependencies that are
+        # not themselves pinned in the manifest. XlsxWriter has no transitive
+        # dependencies today, but the next Python tool will.
+        #
+        # This is the step that carries the V3.7.4 claim in
+        # toolkit/DEVELOPMENT.md, inherited from the workflow this one replaces.
+        env:
+          AUDIT_DIR: ${{ github.workspace }}/sarif
+          PARTS_DIR: ${{ runner.temp }}/pip-audit-parts
+        run: |
+          set -euo pipefail
+          # Not pinned: a vulnerability scanner should run with current advisory
+          # data, unlike a production dependency. The same reasoning as the
+          # workflow this replaces.
+          pip install --quiet pip-audit
+
+          for dir in toolkit/*/; do
+            [ -d "${dir}" ] || continue
+            scope="$(basename "${dir}")"
+            parts="${PARTS_DIR}/${scope}"
+            rm -rf "${parts}"
+            mkdir -p "${parts}"
+            index=0
+
+            # One invocation per requirements file, not one invocation with
+            # several -r flags. pip-audit passes every -r to a single pip
+            # resolution, so a tool that legitimately pins different versions
+            # in its production and development sets fails to resolve as a
+            # combined environment even though each set is fine on its own.
+            while IFS= read -r req; do
+              [ -n "${req}" ] || continue
+              index=$((index + 1))
+              part="${parts}/${index}.json"
+
+              echo "::group::pip-audit ${req}"
+              # -S/--strict makes a dependency it cannot collect an error
+              # rather than a silently skipped line. pip-audit exits non-zero
+              # both on findings and on failure, so as with OSV-Scanner the
+              # written report -- not the exit code -- is what tells them
+              # apart.
+              set +e
+              pip-audit --strict --format json --output "${part}" --requirement "${req}"
+              scan_status=$?
+              set -e
+              echo "::endgroup::"
+
+              if [ ! -s "${part}" ]; then
+                echo "::error::pip-audit exited ${scan_status} and wrote no report for ${req}. Treating as a scan failure rather than a clean result."
+                exit 1
+              fi
+            done < <(find "${dir}" -name 'requirements*.txt' -not -path '*/node_modules/*' | sort)
+
+            if [ "${index}" -eq 0 ]; then
+              echo "No requirements files under ${scope}."
+              continue
+            fi
+
+            # Merge the per-file reports into one per scope, which is the
+            # granularity the triage reporter reads. The type test accepts both
+            # shapes pip-audit emits -- a {"dependencies": [...]} object and a
+            # bare array. `.dependencies // .` looks equivalent but is not: `//`
+            # only substitutes for null or false, so indexing an array with a
+            # string raises instead of falling through.
+            jq -s '{dependencies: (map(if type == "object" then (.dependencies // []) else . end) | add // [])}' \
+              "${parts}"/*.json > "${AUDIT_DIR}/pip-audit__${scope}.json"
+          done
+
+      - name: Stamp code-scanning categories
+        run: python3 .github/scripts/stamp_sarif.py sarif
+
+      - name: Upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sarif
+
+      - name: Upload reports for triage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sca-reports
+          path: sarif
+          if-no-files-found: warn
+          retention-days: 7
+
+  triage:
+    name: Triage findings into issues
+    needs: [sast, sca]
+    # Only the scheduled sweep and a manual run file issues. A pull request
+    # gets the same scan, reported as code-scanning alerts rather than as an
+    # issue -- otherwise every PR would churn the issue tracker.
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Reads the reporter script out of the checkout.
+      # Deliberately the only write scope here. This job never needs to read
+      # code-scanning alerts, so it is not granted security-events, and it
+      # cannot modify the repository contents it reports on.
+      issues: write # Opens, edits and closes the per-folder scan issues.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download scan reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+
+      - name: Open, update or close one issue per toolkit folder
+        uses: ./.github/actions/triage-findings # zizmor: ignore[self-repository]
+        with:
+          reports-dir: ${{ runner.temp }}/reports
+          workspace: ${{ github.workspace }}
+          repository: ${{ github.repository }}
+          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          token: ${{ secrets.GITHUB_TOKEN }}

@@ -6,6 +6,7 @@
 [![Slack](https://img.shields.io/badge/Slack-%23owasp--spvs-blue?logo=slack)](https://owasp.slack.com/archives/C0AQW879656)
 [![Last Commit](https://img.shields.io/github/last-commit/OWASP/www-project-spvs)](https://github.com/OWASP/www-project-spvs/commits/main)
 [![Contributions Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/OWASP/www-project-spvs/badge)](https://scorecard.dev/viewer/?uri=github.com/OWASP/www-project-spvs)
 
 ## What is SPVS?
 
@@ -176,6 +177,11 @@ Contact details are on the [project page](https://owasp.org/projects/secure-pipe
 
 To report a security issue with the SPVS project itself, follow [SECURITY.md](SECURITY.md).
 Please do not open a public issue.
+
+This repository also scans itself against its own standard — SAST, dependency,
+secret and pipeline-definition scanning, each mapped to the SPVS control it
+implements. [SECURITY_SCANNING.md](SECURITY_SCANNING.md) documents what runs,
+why each tool was chosen, and what it deliberately does not cover.
 
 ## License
 

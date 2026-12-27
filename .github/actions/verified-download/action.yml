@@ -1,0 +1,91 @@
+name: Verified download
+description: >-
+  Download a file and refuse to continue unless it matches an expected SHA-256
+  pinned in the calling workflow.
+
+# Why this exists
+#
+# SPVS V3.7.20 asks that security scanning tools are themselves checked for
+# integrity before they run, "so a compromised scanning tool can't falsely mark
+# its own output as clean". Every scanner in this repository's workflows is a
+# binary fetched from a GitHub release at job time, so that check has to happen
+# here or nowhere.
+#
+# The digest is pinned in the workflow rather than read from the project's own
+# published checksums file. A checksums file is served from the same release as
+# the asset: whoever can replace one can replace the other, so verifying
+# against it proves only that the download was not corrupted in transit, not
+# that it is the artifact we reviewed. Obtaining the value from upstream once
+# and committing it is what makes the check meaningful, and it is the same
+# reasoning behind SPVS V2.6.2 (dependency hash verification) and V1.6.5.
+#
+# This is a local composite action, not a third-party one, so it adds no
+# supply-chain surface of its own -- deliberately, given that it is the step
+# everything else's integrity rests on.
+
+inputs:
+  url:
+    description: URL to download.
+    required: true
+  sha256:
+    description: Expected SHA-256, lowercase hex.
+    required: true
+  dest:
+    description: Path to write the verified file to.
+    required: true
+  executable:
+    description: Whether to chmod +x the result.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Download and verify
+      shell: bash
+      # Inputs reach the script through env, never through ${{ }} inline in the
+      # body. A caller can wire any input to github.event.*, which an attacker
+      # controls, and an inline expression splices that text into shell source.
+      # toolkit/DEVELOPMENT.md records that this repository shipped that bug.
+      env:
+        URL: ${{ inputs.url }}
+        EXPECTED: ${{ inputs.sha256 }}
+        DEST: ${{ inputs.dest }}
+        EXECUTABLE: ${{ inputs.executable }}
+      run: |
+        set -euo pipefail
+
+        if [ -z "${URL}" ] || [ -z "${EXPECTED}" ] || [ -z "${DEST}" ]; then
+          echo "::error::url, sha256 and dest are all required."
+          exit 1
+        fi
+
+        mkdir -p "$(dirname "${DEST}")"
+
+        # --fail turns an HTTP error into a non-zero exit instead of writing the
+        # error page to DEST, where it would then fail the digest check with a
+        # confusing message. Retries cover transient release-CDN failures.
+        curl --fail --silent --show-error --location \
+             --retry 3 --retry-delay 5 --retry-connrefused \
+             --output "${DEST}" "${URL}"
+
+        actual="$(sha256sum "${DEST}" | cut -d' ' -f1)"
+        if [ "${actual}" != "${EXPECTED}" ]; then
+          echo "::error::SHA-256 mismatch for ${URL}"
+          echo "  expected: ${EXPECTED}"
+          echo "  actual:   ${actual}"
+          echo ""
+          echo "Either the pinned digest is stale because the tool was bumped"
+          echo "without updating it, or the artifact changed under a tag that"
+          echo "should be immutable. Do not 'fix' this by pasting in the actual"
+          echo "value: re-derive it from the upstream release and say so in the"
+          echo "commit message."
+          rm -f "${DEST}"
+          exit 1
+        fi
+
+        if [ "${EXECUTABLE}" = "true" ]; then
+          chmod +x "${DEST}"
+        fi
+
+        echo "Verified ${DEST} (sha256 ${actual})"

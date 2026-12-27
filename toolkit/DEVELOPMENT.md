@@ -18,9 +18,14 @@ meet the SPVS 2.0 Level 1 dependency controls:
 - Versions are pinned exactly in the manifest or a lockfile (V2.6.3), and
   installs use the lockfile as written (V3.1.7).
 - Every change is scanned for known vulnerabilities before merge (V3.7.4),
-  via `.github/workflows/toolkit-dependency-audit.yaml`, which runs
-  `pip-audit` over every `toolkit/**/requirements*.txt` on any pull
-  request or push that touches one.
+  via `.github/workflows/toolkit-security-scan.yaml`, which runs
+  OSV-Scanner over every manifest and lockfile in a tool folder and
+  `pip-audit` over every `requirements*.txt` in one. OSV-Scanner reads a
+  manifest as written; `pip-audit` resolves the transitive tree, which is
+  why both run. The same workflow runs OpenGrep over the folder's source,
+  and Dependabot keeps the pins current. See
+  [`SECURITY_SCANNING.md`](../SECURITY_SCANNING.md) for the whole
+  arrangement, including what it does *not* cover.
 
 Before adding a dependency, check it against the V2.6.5 risk signals
 (install scripts, low maintainer count, a recent maintainer or ownership
@@ -149,6 +154,15 @@ For any `SKILL.md` in this repo:
 - The entry point (an HTML file, a CLI's main script, etc.) stays at the
   tool's root; supporting CSS/JS/generator scripts that aren't the entry
   point live in `src/`.
+- **A tool's dependency manifest goes in `src/` too, and that placement is
+  load-bearing rather than cosmetic.** `.github/dependabot.yml` globs
+  `/toolkit/*/src`, so a `requirements.txt` or `package.json` left at a
+  tool's root still gets scanned for vulnerabilities but receives no
+  Dependabot updates at all -- and nothing anywhere reports that absence.
+  It is the one layout deviation that fails silently. See
+  [`SECURITY_SCANNING.md`](../SECURITY_SCANNING.md), "Adding a new tool to
+  the scan", for the rest of the contract, including the two separate
+  edits a tool in a new language needs.
 - Screenshots live in the tool's own `screenshots/` folder, not a shared
   asset directory -- a shared one breaks every forked copy's README.
 - Any generated file (bundled control-data snapshots, built assets) carries
@@ -158,13 +172,23 @@ For any `SKILL.md` in this repo:
 
 ## Security checklist
 
-Worth a deliberate check whenever you touch code here:
+Worth a deliberate check whenever you touch code here.
+
+Five of these are now also enforced automatically, by
+`.github/opengrep/spvs-repo-invariants.yaml`: the spreadsheet-formula-injection
+sink, `innerHTML` concatenation, disabled TLS verification, a missing request
+timeout, and `${{ }}` in a `run:` body. Those are the mechanically checkable
+ones, and they are marked **[enforced]** below. The rest still need a human --
+a rule cannot tell whether a comment justifying an SSRF non-risk is *correct*,
+only that one exists. Do not read an automated pass as having checked this
+list.
 
 - Never log, print, or persist an auth token/secret -- hold it in memory
   only, for exactly as long as it's needed.
-- Don't disable TLS certificate verification (no `verify=False`, no
-  unverified SSL contexts) for any outbound request.
-- Never build DOM content by concatenating strings into `innerHTML` --
+- **[enforced]** Don't disable TLS certificate verification (no
+  `verify=False`, no unverified SSL contexts) for any outbound request.
+- **[enforced]** Never build DOM content by concatenating strings into
+  `innerHTML` --
   use `textContent`/DOM APIs for anything that includes user- or
   API-sourced text. This is what keeps free-form audit notes/tags safe to
   render without risking DOM-based XSS.
@@ -175,10 +199,10 @@ Worth a deliberate check whenever you touch code here:
   context (a local CLI the user points at their own target isn't the same
   threat model as a server accepting requests from anyone) -- or fix it if
   it actually is one.
-- Every outbound request sets a timeout. Without one, `requests` waits
+- **[enforced]** Every outbound request sets a timeout. Without one, `requests` waits
   forever, which in CI means a hung connection silently consumes the
   job's whole time budget instead of failing.
-- **Never interpolate `${{ ... }}` into a GitHub Actions `run:` body.**
+- **[enforced] Never interpolate `${{ ... }}` into a GitHub Actions `run:` body.**
   Pass values through `env:` and read them as quoted shell variables.
   A caller can wire any action input to `github.event.*`, which an
   attacker controls, so an inline expression splices attacker text into
@@ -189,7 +213,7 @@ Worth a deliberate check whenever you touch code here:
   export format.** A file the user merely opened is untrusted input. An
   unvalidated status field in an import once propagated `NaN` through
   every metric in the control explorer's dashboard.
-- **Guard against spreadsheet formula injection** anywhere this code
+- **[enforced] Guard against spreadsheet formula injection** anywhere this code
   writes a `.csv` or `.xlsx` that someone else will open. Excel and Sheets
   execute a cell beginning with `=`, `+`, `-` or `@`. Use XlsxWriter's
   typed `write_string`/`write_number` rather than the generic `write()`,

@@ -1,0 +1,34 @@
+# gitleaks configuration for OWASP SPVS.
+#
+# Read by .github/workflows/secret-scan.yaml, which scans the full commit
+# history weekly. See SECURITY_SCANNING.md for the scanning design and the
+# process for adding to this file.
+#
+# Allowlist policy, so this does not quietly become a place where real findings
+# go to be forgotten:
+#
+# - Every entry names what it suppresses and why it is not a secret.
+# - Entries match as narrowly as the false positive allows. Allowlisting a
+#   whole path or commit hides every future finding in it, including real ones;
+#   matching the specific detected value does not.
+# - An entry that exists because something is "not a secret yet" gets a review
+#   date. An entry for a genuine non-secret does not need one.
+
+[extend]
+# Keep every built-in rule; this file only ever subtracts specific false
+# positives, never whole rule sets.
+useDefault = true
+
+[[allowlists]]
+description = """
+The control explorer's MAPPING_FIELDS array. gitleaks' generic-api-key rule
+matches `key: "<value>"` assignments, which is the shape of this array's
+compliance-crosswalk field names -- the detected "secret" is the literal string
+owaspCicdTop10, a JavaScript property name that appears in the published
+requirements CSV headers. Two history findings, both the same line of
+src/app.js, carried forward from when the tool lived under community-tools/.
+
+Matched on the value rather than the path so that a real credential added to
+the same file is still reported.
+"""
+regexes = ['''^owaspCicdTop10$''']

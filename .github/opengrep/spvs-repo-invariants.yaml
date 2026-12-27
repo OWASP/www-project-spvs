@@ -1,0 +1,184 @@
+# Repo-specific OpenGrep rules: the security checklist in
+# toolkit/DEVELOPMENT.md, made executable.
+#
+# Generic rulesets (GitLab sast-rules) catch generic CWE classes. They know
+# nothing about the invariants this repository actually depends on -- that a
+# CSV-derived cell must never reach XlsxWriter's untyped write(), that audit
+# notes must never be concatenated into innerHTML. Those are written down in
+# DEVELOPMENT.md and, until now, checked by hand: SECURITY_REVIEW.md asks a
+# reviewer to re-verify the first one on every change to generate_workbook.py.
+#
+# Each rule cites the DEVELOPMENT.md bullet it enforces and the SPVS control
+# it serves, so a finding explains itself without a trip back to this file.
+#
+# Validate after editing:
+#   opengrep scan --validate --config .github/opengrep
+
+rules:
+  # ---------- spreadsheet formula injection ----------
+
+  - id: spvs-xlsxwriter-untyped-write
+    message: >-
+      Untyped XlsxWriter write call. Excel and Sheets execute a cell whose value
+      begins with `=`, `+`, `-` or `@`, and the generic `write()` promotes such
+      a string to a live formula, while `write_string()` does not. Use
+      `write_string()` or `write_number()` -- the typed call -- for every cell.
+      This is the single control that prevents spreadsheet formula injection in
+      the generated workbook. See toolkit/DEVELOPMENT.md "Guard against
+      spreadsheet formula injection" and
+      toolkit/spvs-xlsx-audit-workbook/SECURITY_REVIEW.md, which asks for
+      exactly this to be re-checked on every change. Reference:
+      https://owasp.org/www-community/attacks/CSV_Injection
+    languages: [python]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-1236: Improper Neutralization of Formula Elements in a CSV File"
+      owasp: "A03:2021 Injection"
+      spvs: V3.7.1
+      confidence: HIGH
+    patterns:
+      # Three or more positional arguments is what separates a worksheet write,
+      # `write(row, col, value, ...)`, from a file handle's `write(text)`. A
+      # trailing `...` matches zero or more further arguments, so the first
+      # three are required. Verified against a fixture containing both.
+      #
+      # Deliberately not restricted to receivers named `ws`/`worksheet`: a
+      # name filter would make the rule miss a worksheet held in a
+      # differently-named variable, and for a security invariant a false
+      # negative is worse than the occasional false positive. If a future tool
+      # has an unrelated three-argument `.write()`, suppress that call with a
+      # `# nosem` carrying a reason, per SECURITY_SCANNING.md.
+      - pattern-either:
+          - pattern: $WS.write($ROW, $COL, $VALUE, ...)
+          - pattern: $WS.write_row($ROW, $COL, $VALUE, ...)
+          - pattern: $WS.write_column($ROW, $COL, $VALUE, ...)
+
+  # This rule began as a taint rule -- sources `csv.DictReader`/`csv.reader`,
+  # sinks the untyped writers -- and was rewritten after it failed the check it
+  # exists for. Run against generate_workbook.py with a deliberate
+  # `write_string` -> `write` regression introduced, it reported nothing, even
+  # with --taint-intrafile. The taint has to survive a dict being rebuilt from
+  # the CSV rows, a return out of `_load_controls()`, and a pass as an argument
+  # into `_build_controls_sheet()`; the engine loses it somewhere in that chain.
+  #
+  # The rewrite is also a more faithful reading of the invariant. DEVELOPMENT.md
+  # does not say "do not let CSV data reach write()" -- it says use the typed
+  # call rather than the generic one, full stop. A ban needs no dataflow
+  # analysis to enforce, and it cost nothing in precision here: the current
+  # generator contains no untyped writes at all, so the rule has a clean
+  # baseline.
+  #
+  # A companion rule flagging every `write_formula()` call with a non-literal
+  # argument was also written, measured, and dropped: it found 10 results in
+  # generate_workbook.py and all 10 were false positives, because the dashboard
+  # legitimately builds COUNTIFS and IFERROR formulas with f-strings over the
+  # script's own stage names and row numbers, which SECURITY_REVIEW.md records
+  # as fine.
+
+  # ---------- DOM-based XSS ----------
+
+  - id: spvs-innerhtml-string-concatenation
+    message: >-
+      `innerHTML` is assigned a concatenated or interpolated value. Build DOM
+      content with `textContent` and the DOM APIs instead. The tools in this
+      repository render free-form audit notes and tags, which are user-supplied
+      text; concatenating them into `innerHTML` is DOM-based XSS. See
+      toolkit/DEVELOPMENT.md "Never build DOM content by concatenating strings
+      into innerHTML".
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+      owasp: "A03:2021 Injection"
+      spvs: V3.7.1
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = `...`
+          - pattern: $EL.innerHTML = $A + $B
+          - pattern: $EL.innerHTML += $A
+          - pattern: $EL.outerHTML = `...`
+          - pattern: $EL.outerHTML = $A + $B
+          - pattern: $EL.insertAdjacentHTML($POS, `...`)
+          - pattern: $EL.insertAdjacentHTML($POS, $A + $B)
+      # A template literal with no interpolation is a plain constant string.
+      - pattern-not: $EL.innerHTML = `=~/^[^$]*$/`
+      - pattern-not: $EL.outerHTML = `=~/^[^$]*$/`
+
+  # ---------- transport security ----------
+
+  - id: spvs-tls-verification-disabled
+    message: >-
+      TLS certificate verification is disabled on an outbound request. There is
+      no case in this repository where that is acceptable; a tool that cannot
+      verify its peer should fail rather than continue. See
+      toolkit/DEVELOPMENT.md "Don't disable TLS certificate verification".
+    languages: [python]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-295: Improper Certificate Validation"
+      owasp: "A02:2021 Cryptographic Failures"
+      spvs: V3.7.1
+      confidence: HIGH
+    pattern-either:
+      - pattern: requests.$METHOD(..., verify=False, ...)
+      - pattern: $SESSION.verify = False
+      - pattern: ssl._create_unverified_context(...)
+      - patterns:
+          - pattern: $CTX.verify_mode = ssl.CERT_NONE
+      - patterns:
+          - pattern: $CTX.check_hostname = False
+
+  - id: spvs-outbound-request-without-timeout
+    message: >-
+      Outbound request with no `timeout=`. Without one, `requests` waits
+      forever, which in CI means a hung connection silently consumes the job's
+      whole time budget instead of failing. See toolkit/DEVELOPMENT.md "Every
+      outbound request sets a timeout".
+    languages: [python]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-400: Uncontrolled Resource Consumption"
+      spvs: V3.7.1
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: requests.get(...)
+          - pattern: requests.post(...)
+          - pattern: requests.put(...)
+          - pattern: requests.patch(...)
+          - pattern: requests.delete(...)
+          - pattern: requests.head(...)
+          - pattern: requests.request(...)
+      - pattern-not: requests.$METHOD(..., timeout=$T, ...)
+
+  # ---------- pipeline definitions ----------
+
+  - id: spvs-actions-expression-in-run-body
+    message: >-
+      A `${{ ... }}` expression is interpolated directly into a `run:` body.
+      GitHub splices the expression into shell source before the shell sees it,
+      so any attacker-controlled `github.event.*` value becomes shell code. Pass
+      the value through `env:` and read it as a quoted shell variable instead.
+      This repository has shipped this bug once already. See
+      toolkit/DEVELOPMENT.md "Never interpolate ${{ ... }} into a GitHub Actions
+      run: body". zizmor's `template-injection` audit also covers this; the rule
+      is kept here so the finding carries the repo-specific explanation.
+    languages: [yaml]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      owasp: "A03:2021 Injection"
+      spvs: V3.1.9
+      confidence: HIGH
+    patterns:
+      - pattern: |
+          run: $CMD
+      - metavariable-regex:
+          metavariable: $CMD
+          regex: .*\$\{\{.*

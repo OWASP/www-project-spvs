@@ -3,3 +3,13 @@
 /favicon.ico
 _site/
 .vscode/settings.json
+
+# Python byte-cache and test caches, anywhere in the repository.
+#
+# toolkit/.gitignore already carries these for the tools, and explains why it
+# sits at that level rather than inside each tool. Python now also lives in
+# .github/scripts/, so the same patterns belong here, where they cover the
+# whole tree regardless of which folder grows a test suite next.
+__pycache__/
+*.pyc
+.pytest_cache/

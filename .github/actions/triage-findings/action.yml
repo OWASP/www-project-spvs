@@ -1,0 +1,131 @@
+name: Triage findings into issues
+description: >-
+  Open, update or close exactly one GitHub issue per scanned scope, keyed by a
+  hidden marker in the issue body.
+
+# Why this exists
+#
+# Code-scanning alerts are visible only to users with write access, even on a
+# public repository. A finding that only lands there is invisible to exactly the
+# contributors we want fixing it, so the weekly sweep also files an issue --
+# which only works if it files the *same* issue each week rather than a new one.
+#
+# Two workflows need that behaviour (toolkit-security-scan and secret-scan), so
+# the logic lives here once. SPVS V5.4.3 asks that pipeline security alerts are
+# reviewed and responded to in a timely manner; an issue per scope with a
+# remediation timeframe is how that is made checkable.
+#
+# The dedupe key is a marker the reporter writes into the body,
+# `<!-- spvs-scan-id: <scope> -->`, not the issue title. Deliberately not
+# `gh issue list --search`: GitHub's search index is eventually consistent, so
+# an issue created by one run can be missing from the next run's search
+# results, which is precisely how duplicates get made. A marker match is also
+# exact, where a title search matches similar titles.
+
+inputs:
+  reports-dir:
+    description: Directory of <tool>__<scope>.sarif and pip-audit__<scope>.json reports.
+    required: true
+  workspace:
+    description: >-
+      Absolute path stripped from reported locations so they read as
+      repo-relative. Normally github.workspace.
+    required: true
+  repository:
+    description: owner/repo to file issues against.
+    required: true
+  run-url:
+    description: Link to the run, appended to each issue body.
+    required: true
+  token:
+    description: Token with issues:write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Render issue bodies
+      shell: bash
+      env:
+        REPORTS: ${{ inputs.reports-dir }}
+        BODIES: ${{ runner.temp }}/spvs-issue-bodies
+        WORKSPACE: ${{ inputs.workspace }}
+      run: |
+        set -euo pipefail
+        rm -rf "${BODIES}"
+        # The renderer exits non-zero if any report is unreadable rather than
+        # rendering an empty table, so a crashed scanner cannot cause a scope's
+        # issue to be closed as clean.
+        python3 "${GITHUB_ACTION_PATH}/../../scripts/sarif_to_issue.py" \
+          --input-dir "${REPORTS}" \
+          --output-dir "${BODIES}" \
+          --strip-prefix "${WORKSPACE}"
+
+    - name: Open, update or close one issue per scope
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        BODIES: ${{ runner.temp }}/spvs-issue-bodies
+        REPO: ${{ inputs.repository }}
+        RUN_URL: ${{ inputs.run-url }}
+      run: |
+        set -euo pipefail
+
+        # Created idempotently so a new tool folder needs no manual setup.
+        # --force updates colour and description without failing when the
+        # label already exists.
+        gh label create security \
+          --repo "${REPO}" --color B60205 \
+          --description "Reported by an automated security scan" --force
+
+        # Fetched once, by label. A failure here must not fall through to
+        # creating issues: if we cannot see what is already open, a transient
+        # API error would produce a duplicate of every scope's issue.
+        issues="${RUNNER_TEMP}/spvs-open-issues.json"
+        if ! gh issue list --repo "${REPO}" --state open --label security \
+              --limit 200 --json number,title,body > "${issues}"; then
+          echo "::error::Could not list existing issues. Failing without creating anything, so a transient API error cannot produce duplicates."
+          exit 1
+        fi
+
+        for body_file in "${BODIES}"/*.md; do
+          [ -e "${body_file}" ] || continue
+          scope="$(basename "${body_file}" .md)"
+          count="$(jq -r --arg s "${scope}" '.[$s]' "${BODIES}/index.json")"
+          existing="$(
+            jq -r --arg m "<!-- spvs-scan-id: ${scope} -->" \
+              '[.[] | select((.body // "") | contains($m)) | .number] | first // empty' \
+              "${issues}"
+          )"
+
+          # The run link is appended here rather than by the renderer so the
+          # renderer's output stays testable without a CI context.
+          printf '\n\n---\nScan run: %s\n' "${RUN_URL}" >> "${body_file}"
+
+          if [ "${count}" -gt 0 ]; then
+            title="security: ${scope} (${count} finding(s))"
+            label="scan/${scope}"
+            gh label create "${label}" --repo "${REPO}" --color 0E8A16 \
+              --description "Findings scoped to ${scope}" --force
+
+            if [ -n "${existing}" ]; then
+              echo "Updating #${existing} for ${scope} (${count} finding(s))."
+              gh issue edit "${existing}" --repo "${REPO}" \
+                --title "${title}" --body-file "${body_file}"
+              gh issue comment "${existing}" --repo "${REPO}" \
+                --body "Re-scanned: ${count} finding(s) still open. The issue body above has been updated to the current results."
+            else
+              echo "Opening an issue for ${scope} (${count} finding(s))."
+              gh issue create --repo "${REPO}" --title "${title}" \
+                --body-file "${body_file}" \
+                --label security --label "${label}"
+            fi
+          elif [ -n "${existing}" ]; then
+            echo "Closing #${existing}: ${scope} now scans clean."
+            gh issue comment "${existing}" --repo "${REPO}" \
+              --body "This scope now scans clean. Closing automatically; it will reopen as a new issue if a later scan finds something."
+            gh issue close "${existing}" --repo "${REPO}" --reason completed
+          else
+            echo "${scope} is clean and has no open issue."
+          fi
+        done
