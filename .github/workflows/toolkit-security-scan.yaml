@@ -67,6 +67,12 @@ env:
   OPENGREP_SHA256: c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
   OSV_SCANNER_VERSION: v2.8.1
   OSV_SCANNER_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+  # pip-audit ships to PyPI rather than as a release binary, so it gets an exact
+  # version pin instead of a digest. It is pinned, not floating: a scanner that
+  # silently changes version between runs cannot have its results compared
+  # week to week, and "install the latest" is a supply-chain decision made once
+  # per run by whoever last pushed to PyPI.
+  PIP_AUDIT_VERSION: 2.10.1
   # gitlab-org/security-products/sast-rules. Pinned to a commit, not a tag:
   # this repository has no release tags, and a branch name is not a pin.
   SAST_RULES_SHA: 33f1b38cd66c74655cf5b12fc0e3dec303804fb9
@@ -154,6 +160,33 @@ jobs:
           done
           echo "Rules at ${RULES_SHA}, license-incompatible paths removed."
 
+      - name: Validate the ruleset before trusting a clean scan
+        # THE load-bearing step. Without it, one typo in one rule file is a
+        # silent, total loss of coverage: `languages:` mistyped as `language:`
+        # in the first rule of spvs-repo-invariants.yaml drops three of the
+        # five repo rules, misses the regression the ruleset exists to catch,
+        # and still exits 0 having written a valid, non-empty SARIF -- so every
+        # guard in the scan step below passes and the scope's issue is closed as
+        # clean. Measured, not hypothesised.
+        #
+        # `--validate` is the only thing that turns that into a failure: it
+        # exits non-zero on a rule that will not load, where `scan` merely logs
+        # it. Note that it is run WITHOUT --skip-invalid-configs, which would
+        # defeat the point.
+        #
+        # SECURITY_SCANNING.md puts it plainly: "A rule that loads and finds
+        # nothing is indistinguishable from a clean scan."
+        env:
+          OPENGREP: ${{ runner.temp }}/bin/opengrep
+          RULES_DIR: ${{ runner.temp }}/sast-rules
+        run: |
+          set -euo pipefail
+          "${OPENGREP}" scan --validate \
+            --config "${RULES_DIR}/python" \
+            --config "${RULES_DIR}/javascript" \
+            --config "${RULES_DIR}/rules/lgpl" \
+            --config .github/opengrep
+
       - name: Scan each toolkit folder
         env:
           OPENGREP: ${{ runner.temp }}/bin/opengrep
@@ -169,9 +202,14 @@ jobs:
           # it they only catch a source and sink that sit in the same function.
           # They would still report success, just having checked much less.
           #
-          # --skip-invalid-configs covers one upstream rule whose
-          # metavariable-regex field OpenGrep does not recognise: it is logged
-          # and skipped rather than aborting the whole run.
+          # --skip-invalid-configs is belt-and-braces only, and must stay
+          # paired with the --validate step above. The pinned ruleset validates
+          # clean without it -- the one upstream rule with an unrecognised
+          # metavariable-regex field produces a warning, not an error, and the
+          # rule still loads. Its real effect is to let `scan` continue past a
+          # rule that will not load at all, which is exactly the failure the
+          # previous step is there to catch first. On its own it is a liability,
+          # not a safeguard.
           #
           # --no-error keeps findings from failing the job. Scan failures still
           # do, via the output assertion below.
@@ -209,7 +247,13 @@ jobs:
           done
 
           if [ "${scanned}" -eq 0 ]; then
-            echo "::warning::No folders found under toolkit/; nothing was scanned."
+            # A hard failure, not a warning. Scanning nothing produces the same
+            # output as scanning everything and finding nothing, and the only
+            # way toolkit/ is empty is that the glob stopped matching -- a
+            # rename, a move, a reorganised tree. That is a total loss of
+            # coverage reported as a green check.
+            echo "::error::No folders matched toolkit/*/; nothing was scanned. Refusing to report a clean scan -- if toolkit/ moved, update the loop in this workflow."
+            exit 1
           fi
           echo "Scanned ${scanned} folder(s)."
 
@@ -217,6 +261,16 @@ jobs:
         run: python3 .github/scripts/stamp_sarif.py sarif
 
       - name: Upload SARIF to code scanning
+        # Skipped for pull requests from a fork. GitHub downgrades GITHUB_TOKEN
+        # to read-only for those, so `security-events: write` is not actually
+        # granted, and upload-sarif has no fork detection -- it throws and
+        # fails the job. Without this condition every outside contributor's
+        # pull request shows two red checks for a reason unrelated to its
+        # contents. The scan itself still runs; only the publish is skipped,
+        # and the weekly scheduled run covers the merged result.
+        if: >-
+          github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.fork != true
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           # One upload for the whole directory; each file declares its own
@@ -229,7 +283,12 @@ jobs:
         with:
           name: sast-sarif
           path: sarif
-          if-no-files-found: warn
+          # `error`, not `warn`. The triage job treats a scope with no findings
+          # as resolved and closes its issue; a silently absent artifact is
+          # therefore indistinguishable from a clean scan. The reporter's
+          # --expect flag catches a partially-missing set, but this catches the
+          # whole set going missing, which that cannot.
+          if-no-files-found: error
           retention-days: 7
 
   sca:
@@ -267,6 +326,7 @@ jobs:
           set -euo pipefail
           mkdir -p "${SARIF_DIR}"
 
+          scanned=0
           for dir in toolkit/*/; do
             [ -d "${dir}" ] || continue
             scope="$(basename "${dir}")"
@@ -279,8 +339,17 @@ jobs:
             # the exit code -- is what distinguishes them. Getting this wrong
             # turns a crashed scanner into a passing check; google's own
             # reusable workflow carries the same guard for the same reason.
+            #
+            # --allow-no-lockfiles is not optional here. Without it a folder
+            # with no package manifest at all -- a pure-HTML tool, a Claude
+            # skill, a docs-only tool -- exits 128 with "No package sources
+            # found" and writes nothing, which the guard below reads as a scan
+            # failure. That fails the whole job, and because `triage` needs
+            # this job, NO issue is opened, updated or closed for ANY folder.
+            # A manifest-free tool folder is an ordinary case, not an error,
+            # and this flag is what says so.
             set +e
-            "${OSV_SCANNER}" scan source --recursive "${dir}" \
+            "${OSV_SCANNER}" scan source --recursive --allow-no-lockfiles "${dir}" \
               --format sarif --output-file "${out}"
             scan_status=$?
             set -e
@@ -291,26 +360,38 @@ jobs:
               exit 1
             fi
             python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${out}"
+            scanned=$((scanned + 1))
           done
 
-      - name: Audit resolved Python dependency trees
-        # Kept alongside OSV-Scanner rather than replaced by it. OSV-Scanner
-        # reads a manifest as written; pip-audit resolves the transitive tree,
-        # so it sees vulnerabilities in dependencies-of-dependencies that are
-        # not themselves pinned in the manifest. XlsxWriter has no transitive
-        # dependencies today, but the next Python tool will.
+          if [ "${scanned}" -eq 0 ]; then
+            echo "::error::No folders matched toolkit/*/; nothing was scanned. Refusing to report a clean scan."
+            exit 1
+          fi
+
+      - name: Cross-check Python dependencies against PyPI advisories
+        # Kept alongside OSV-Scanner as a second opinion from a different
+        # advisory source: pip-audit queries PyPI's own advisory database,
+        # OSV-Scanner queries OSV.dev. Two feeds disagree at the margins, and
+        # for the one ecosystem this repository actually ships code in, that is
+        # worth a second query. `--strict` additionally turns a dependency
+        # pip cannot collect into an error rather than a silently skipped line.
+        #
+        # It is NOT here because "OSV-Scanner reads a manifest as written" --
+        # an earlier version of this comment said that and it is false.
+        # OSV-Scanner resolves transitive dependencies by default: a
+        # requirements file containing only `requests==2.19.0` yields urllib3
+        # and idna advisories, and the tool ships `--no-resolve` to turn that
+        # off. Measured before this comment was rewritten.
         #
         # This is the step that carries the V3.7.4 claim in
         # toolkit/DEVELOPMENT.md, inherited from the workflow this one replaces.
         env:
           AUDIT_DIR: ${{ github.workspace }}/sarif
           PARTS_DIR: ${{ runner.temp }}/pip-audit-parts
+          VERSION: ${{ env.PIP_AUDIT_VERSION }}
         run: |
           set -euo pipefail
-          # Not pinned: a vulnerability scanner should run with current advisory
-          # data, unlike a production dependency. The same reasoning as the
-          # workflow this replaces.
-          pip install --quiet pip-audit
+          pip install --quiet "pip-audit==${VERSION}"
 
           for dir in toolkit/*/; do
             [ -d "${dir}" ] || continue
@@ -346,10 +427,16 @@ jobs:
                 echo "::error::pip-audit exited ${scan_status} and wrote no report for ${req}. Treating as a scan failure rather than a clean result."
                 exit 1
               fi
+            # Coverage limit worth knowing: this finds requirements*.txt and
+            # nothing else. A tool declaring its dependencies in pyproject.toml,
+            # poetry.lock or Pipfile.lock gets no pip-audit pass and says so
+            # only in this log line. OSV-Scanner does read those formats, so the
+            # loss is the second opinion, not all coverage. Recorded under
+            # "Known gaps" in SECURITY_SCANNING.md.
             done < <(find "${dir}" -name 'requirements*.txt' -not -path '*/node_modules/*' | sort)
 
             if [ "${index}" -eq 0 ]; then
-              echo "No requirements files under ${scope}."
+              echo "No requirements*.txt under ${scope}; pip-audit skipped (OSV-Scanner still covers any other manifest format)."
               continue
             fi
 
@@ -367,6 +454,10 @@ jobs:
         run: python3 .github/scripts/stamp_sarif.py sarif
 
       - name: Upload SARIF to code scanning
+        # Skipped for fork pull requests; see the matching step in `sast`.
+        if: >-
+          github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.fork != true
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif
@@ -376,7 +467,9 @@ jobs:
         with:
           name: sca-reports
           path: sarif
-          if-no-files-found: warn
+          # See the matching step in `sast`: a missing artifact would read as a
+          # clean scan and close the scope's issue.
+          if-no-files-found: error
           retention-days: 7
 
   triage:
@@ -412,6 +505,11 @@ jobs:
         with:
           reports-dir: ${{ runner.temp }}/reports
           workspace: ${{ github.workspace }}
+          # Both scan jobs must have reported on every folder before any
+          # folder's issue is allowed to close as clean. pip-audit is
+          # deliberately absent: a folder with no requirements*.txt produces no
+          # pip-audit report and that is not a failure.
+          expect: opengrep,osv-scanner
           repository: ${{ github.repository }}
           run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           token: ${{ secrets.GITHUB_TOKEN }}

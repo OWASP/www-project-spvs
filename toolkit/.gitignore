@@ -8,3 +8,13 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Installed npm trees, anywhere under toolkit/.
+#
+# Not just repository hygiene. OSV-Scanner skips what .gitignore lists and
+# nothing else, so an unignored node_modules is scanned as if it were the
+# tool's own dependencies: the visualizer's tree alone carries 126 package.json
+# files, each of which would report its own advisories against the tool folder.
+# OpenGrep is told to skip node_modules by an explicit --exclude; this is the
+# equivalent for the dependency scanner, and for git.
+node_modules/

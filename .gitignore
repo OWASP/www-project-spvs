@@ -13,3 +13,9 @@ _site/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Maintainers' personal working notes. `*.local.md` is a convention, not a
+# tool's output: it keeps a private runbook -- repository settings, account
+# specifics, things that should not become OWASP project content -- next to the
+# code it describes without any risk of `git add -A` publishing it.
+*.local.md

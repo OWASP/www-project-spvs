@@ -38,21 +38,33 @@ rules:
       spvs: V3.7.1
       confidence: HIGH
     patterns:
-      # Three or more positional arguments is what separates a worksheet write,
-      # `write(row, col, value, ...)`, from a file handle's `write(text)`. A
-      # trailing `...` matches zero or more further arguments, so the first
-      # three are required. Verified against a fixture containing both.
+      # Two shapes, because XlsxWriter accepts two addressing styles and both
+      # promote a leading `=` identically:
+      #
+      #   row/column:    write(row, col, value, ...)   -- three or more args
+      #   A1 notation:   write("A6", value, ...)       -- a string first arg
+      #
+      # The three-argument form is what separates a worksheet write from a file
+      # handle's `write(text)`. That discriminator alone missed A1 notation
+      # entirely, which a fixture caught: `ws.write("A6", "=1+1")` is a
+      # documented, equally dangerous call that went unflagged. The second
+      # pattern closes it, and requires a string literal first argument so a
+      # plain `handle.write(text)` still does not match.
       #
       # Deliberately not restricted to receivers named `ws`/`worksheet`: a
       # name filter would make the rule miss a worksheet held in a
       # differently-named variable, and for a security invariant a false
-      # negative is worse than the occasional false positive. If a future tool
-      # has an unrelated three-argument `.write()`, suppress that call with a
-      # `# nosem` carrying a reason, per SECURITY_SCANNING.md.
+      # negative is worse than the occasional false positive. The known cost is
+      # that an unrelated three-argument `.write()` -- `sys.stdout.write(a, b,
+      # c)` -- is flagged; suppress such a call with a `# nosem` carrying a
+      # reason, per SECURITY_SCANNING.md.
       - pattern-either:
           - pattern: $WS.write($ROW, $COL, $VALUE, ...)
           - pattern: $WS.write_row($ROW, $COL, $VALUE, ...)
           - pattern: $WS.write_column($ROW, $COL, $VALUE, ...)
+          - pattern: $WS.write("...", $VALUE, ...)
+          - pattern: $WS.write_row("...", $VALUE, ...)
+          - pattern: $WS.write_column("...", $VALUE, ...)
 
   # This rule began as a taint rule -- sources `csv.DictReader`/`csv.reader`,
   # sinks the untyped writers -- and was rewritten after it failed the check it
@@ -94,18 +106,38 @@ rules:
       owasp: "A03:2021 Injection"
       spvs: V3.7.1
       confidence: HIGH
+    # Measured against fixtures rather than assumed, after the first version of
+    # this rule turned out to flag one thing it should not and miss three it
+    # should. What changed:
+    #
+    # - `$EL.innerHTML = $X` replaces the concatenation-only patterns. The
+    #   commonest DOM-XSS shape by a distance is `el.innerHTML = note` -- a
+    #   plain tainted identifier, no concatenation anywhere -- and the old
+    #   patterns matched none of it. So did `rows.map(r => `<td>${r}</td>`)
+    #   .join("")`, which is the idiom the dashboards actually use.
+    # - The `pattern-not: $EL.innerHTML = `=~/^[^$]*$/`` that was supposed to
+    #   allow non-interpolated template literals did not work: ``el.innerHTML =
+    #   `<b>static</b>` `` was flagged anyway. It is replaced by excluding
+    #   string literals outright, which is what it was reaching for.
+    # - `insertAdjacentHTML($POS, $X)` gets the same treatment.
+    #
+    # The trade is a broader rule with a narrow allowlist instead of a narrow
+    # rule with a broken allowlist. Assigning a literal is still fine; assigning
+    # anything else is a finding, which for this invariant is the right default.
     patterns:
       - pattern-either:
-          - pattern: $EL.innerHTML = `...`
-          - pattern: $EL.innerHTML = $A + $B
-          - pattern: $EL.innerHTML += $A
-          - pattern: $EL.outerHTML = `...`
-          - pattern: $EL.outerHTML = $A + $B
-          - pattern: $EL.insertAdjacentHTML($POS, `...`)
-          - pattern: $EL.insertAdjacentHTML($POS, $A + $B)
-      # A template literal with no interpolation is a plain constant string.
-      - pattern-not: $EL.innerHTML = `=~/^[^$]*$/`
-      - pattern-not: $EL.outerHTML = `=~/^[^$]*$/`
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.innerHTML += $X
+          - pattern: $EL.outerHTML = $X
+          - pattern: $EL.outerHTML += $X
+          - pattern: $EL.insertAdjacentHTML($POS, $X)
+      # A plain string constant is inert. A template literal is only inert when
+      # it interpolates nothing, which `"..."` does not cover, so both forms of
+      # constant are excluded explicitly.
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: $EL.insertAdjacentHTML($POS, "...")
+      - pattern-not-regex: (innerHTML|outerHTML)\s*\+?=\s*`[^`$]*`\s*;?
 
   # ---------- transport security ----------
 
@@ -176,9 +208,15 @@ rules:
       owasp: "A03:2021 Injection"
       spvs: V3.1.9
       confidence: HIGH
+    # `metavariable-regex` is anchored and does not treat `.` as matching a
+    # newline, so the original `.*\$\{\{.*` matched only a single-line
+    # `run: echo "${{ ... }}"`. Every `run:` body in this repository is a `run:
+    # |` block scalar, and all of those went unflagged -- the rule reported
+    # clean on exactly the code it exists to check. `(?s)` turns on dot-matches-
+    # newline so a block or folded scalar is covered too.
     patterns:
       - pattern: |
           run: $CMD
       - metavariable-regex:
           metavariable: $CMD
-          regex: .*\$\{\{.*
+          regex: (?s).*\$\{\{.*

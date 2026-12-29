@@ -37,6 +37,14 @@ inputs:
   run-url:
     description: Link to the run, appended to each issue body.
     required: true
+  expect:
+    description: >-
+      Comma-separated tool prefixes that must have reported on every scope
+      found, e.g. 'opengrep,osv-scanner'. A scope missing one of them fails
+      rather than rendering as clean and closing its issue. pip-audit must
+      never appear here: it legitimately produces no report for a scope with no
+      requirements file.
+    required: true
   token:
     description: Token with issues:write.
     required: true
@@ -50,16 +58,18 @@ runs:
         REPORTS: ${{ inputs.reports-dir }}
         BODIES: ${{ runner.temp }}/spvs-issue-bodies
         WORKSPACE: ${{ inputs.workspace }}
+        EXPECT: ${{ inputs.expect }}
       run: |
         set -euo pipefail
         rm -rf "${BODIES}"
-        # The renderer exits non-zero if any report is unreadable rather than
-        # rendering an empty table, so a crashed scanner cannot cause a scope's
-        # issue to be closed as clean.
+        # The renderer exits non-zero if any report is unreadable OR absent,
+        # rather than rendering an empty table, so neither a crashed scanner nor
+        # a lost artifact can cause a scope's issue to be closed as clean.
         python3 "${GITHUB_ACTION_PATH}/../../scripts/sarif_to_issue.py" \
           --input-dir "${REPORTS}" \
           --output-dir "${BODIES}" \
-          --strip-prefix "${WORKSPACE}"
+          --strip-prefix "${WORKSPACE}" \
+          --expect "${EXPECT}"
 
     - name: Open, update or close one issue per scope
       shell: bash
@@ -81,9 +91,13 @@ runs:
         # Fetched once, by label. A failure here must not fall through to
         # creating issues: if we cannot see what is already open, a transient
         # API error would produce a duplicate of every scope's issue.
+        # --paginate rather than a --limit ceiling. A fixed limit silently
+        # truncates: once there are more open `security` issues than the cap, a
+        # scope's existing issue falls off the page, the lookup below finds
+        # nothing, and a duplicate is created every week thereafter.
         issues="${RUNNER_TEMP}/spvs-open-issues.json"
         if ! gh issue list --repo "${REPO}" --state open --label security \
-              --limit 200 --json number,title,body > "${issues}"; then
+              --paginate --json number,title,body > "${issues}"; then
           echo "::error::Could not list existing issues. Failing without creating anything, so a transient API error cannot produce duplicates."
           exit 1
         fi
@@ -91,10 +105,31 @@ runs:
         for body_file in "${BODIES}"/*.md; do
           [ -e "${body_file}" ] || continue
           scope="$(basename "${body_file}" .md)"
-          count="$(jq -r --arg s "${scope}" '.[$s]' "${BODIES}/index.json")"
+
+          count="$(jq -r --arg s "${scope}" '.[$s] // empty' "${BODIES}/index.json")"
+          # `[ "$count" -gt 0 ]` on a non-numeric value is not an error that
+          # `set -e` catches -- a failing `test` inside an `if` is just "false",
+          # so an unreadable count would fall straight through to the
+          # close-as-clean branch and resolve an issue that still has findings.
+          # Checked explicitly instead.
+          case "${count}" in
+            ''|*[!0-9]*)
+              echo "::error::No usable finding count for ${scope} (got '${count}'). Refusing to touch its issue."
+              exit 1
+              ;;
+          esac
+
+          # startswith, not contains. The renderer writes the marker as the
+          # first line of the body, and matching anywhere in the body means
+          # scanner-controlled text in the finding table can forge a second
+          # marker -- which made the lookup return another scope's issue, so
+          # the wrong issue got closed and a duplicate was opened next run.
+          # The renderer now escapes `<`, and this anchors the match; either
+          # alone would do, both together means a future escaping slip is not
+          # also a dedupe failure.
           existing="$(
             jq -r --arg m "<!-- spvs-scan-id: ${scope} -->" \
-              '[.[] | select((.body // "") | contains($m)) | .number] | first // empty' \
+              '[.[] | select((.body // "") | startswith($m)) | .number] | first // empty' \
               "${issues}"
           )"
 

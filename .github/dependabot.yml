@@ -93,32 +93,39 @@ updates:
 
   # ---------- npm, per tool ----------
   #
-  # The visualizer commits a package-lock.json, which is what gives OSV-Scanner
-  # anything to read: it resolves a manifest as written, and there is no npm
-  # equivalent of pip-audit's transitive resolution in these workflows. For npm
-  # the lockfile is the coverage.
-  - package-ecosystem: npm
-    directories:
-      - "/toolkit/*/src"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "07:00"
-      timezone: Etc/UTC
-    open-pull-requests-limit: 5
-    labels:
-      - dependencies
-    commit-message:
-      prefix: "toolkit"
-    cooldown:
-      default-days: 7
-      semver-major-days: 14
-    groups:
-      npm-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-      npm-version:
-        applies-to: version-updates
-        patterns:
-          - "*"
+  # COMMENTED OUT until a tool actually commits a package.json. There is none
+  # in the repository today, and Dependabot reports an update config whose
+  # directories match no manifest as a configuration error on the Dependabot
+  # page -- a permanent red mark that trains everyone to ignore that page,
+  # which is where real parse errors would also appear.
+  #
+  # Uncomment, unchanged, in the same commit that lands the first npm tool.
+  # When that happens: OSV-Scanner over the committed lockfile is the whole of
+  # the npm coverage, because there is no npm equivalent of pip-audit's second
+  # advisory source in these workflows. Commit the lockfile.
+  #
+  # - package-ecosystem: npm
+  #   directories:
+  #     - "/toolkit/*/src"
+  #   schedule:
+  #     interval: weekly
+  #     day: monday
+  #     time: "07:00"
+  #     timezone: Etc/UTC
+  #   open-pull-requests-limit: 5
+  #   labels:
+  #     - dependencies
+  #   commit-message:
+  #     prefix: "toolkit"
+  #   cooldown:
+  #     default-days: 7
+  #     semver-major-days: 14
+  #   groups:
+  #     npm-security:
+  #       applies-to: security-updates
+  #       patterns:
+  #         - "*"
+  #     npm-version:
+  #       applies-to: version-updates
+  #       patterns:
+  #         - "*"

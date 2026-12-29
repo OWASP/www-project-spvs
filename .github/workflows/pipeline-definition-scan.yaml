@@ -77,14 +77,19 @@ jobs:
       - name: Audit workflow definitions
         env:
           SARIF: ${{ github.workspace }}/sarif/zizmor__repository.sarif
+          # zizmor runs offline unless it finds a token, and offline it skips
+          # its online-only audits -- impostor-commit and
+          # known-vulnerable-actions among them, which are precisely the ones
+          # that matter for a repository pinning every action by SHA. This was
+          # missing, so the job was running offline while the comment below
+          # claimed otherwise; zizmor says so in its own startup log.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p "$(dirname "${SARIF}")"
 
-          # --offline keeps the audit from depending on the GitHub API, at the
-          # cost of the online-only audits. Not used: the token-permission and
-          # unpinned-action audits that matter most here benefit from the API,
-          # and this job already has a read-scoped token.
+          # --offline is deliberately not passed: the token above enables the
+          # online audits, which is the point of granting it.
           #
           # zizmor exits 0 when writing SARIF regardless of findings -- the
           # results are in the file, not the exit code -- so the file check
@@ -142,6 +147,21 @@ jobs:
           # `run:` bodies. A workflow that does not parse cannot enforce
           # anything, so this is a security control by proxy.
           #
-          # Report-only for now, like every other scanner here. actionlint is
-          # the cheapest one to make blocking later -- see SECURITY_SCANNING.md.
-          "${BIN_DIR}/actionlint" -color || true
+          # Scope limit: actionlint lints only .github/workflows/. The two
+          # composite actions under .github/actions/ -- which hold the densest
+          # shell in this repository -- get neither actionlint nor the
+          # shellcheck it embeds. zizmor does cover them. Recorded under
+          # "Known gaps" in SECURITY_SCANNING.md.
+          #
+          # Report-only, but not fail-open. actionlint exits 1 for findings and
+          # 3 for its own failure -- an unreadable config, a parse crash -- and
+          # a bare `|| true` masked both, so a broken linter passed as clean.
+          # Only exit 1 is tolerated here.
+          set +e
+          "${BIN_DIR}/actionlint" -color
+          lint_status=$?
+          set -e
+          if [ "${lint_status}" -gt 1 ]; then
+            echo "::error::actionlint exited ${lint_status}, which means it failed rather than reported findings. Treating as a failed lint."
+            exit 1
+          fi

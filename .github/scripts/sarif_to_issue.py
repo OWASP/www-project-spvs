@@ -13,18 +13,30 @@ scope has so the job knows whether to open, update or close.
 
 Run:
     python3 .github/scripts/sarif_to_issue.py \\
-        --input-dir sarif --output-dir bodies --strip-prefix "$GITHUB_WORKSPACE"
+        --input-dir sarif --output-dir bodies \\
+        --strip-prefix "$GITHUB_WORKSPACE" \\
+        --expect opengrep,osv-scanner
 
 Severity is not read the same way from every tool, which is the main reason
-this is a script rather than a `jq` one-liner:
+this is a script rather than a `jq` one-liner. All three of these are real,
+observed against the pinned tools:
 
-- OpenGrep omits `result.level` entirely and puts the severity on the rule, in
-  `defaultConfiguration.level`.
 - OSV-Scanner sets `result.level` to `warning` for everything and carries the
-  real severity as a CVSS score in the rule's `security-severity` property.
+  real severity as a numeric CVSS score in the rule's `security-severity`
+  property.
+- GitLab's `sast-rules`, run through OpenGrep, put a *word* in that same
+  property -- `"CRITICAL"`, `"High"`, `"Medium"` -- with inconsistent casing,
+  and set `defaultConfiguration.level` separately and often disagreeing with
+  it (a `security-severity: "High"` rule commonly carries `level: warning`).
+- OpenGrep omits `result.level` entirely, so the rule is the only source.
 
-Reading only `result.level` would therefore report every dependency
-vulnerability as medium and every OpenGrep finding as unknown.
+Reading only `result.level` reports every dependency vulnerability as medium.
+Reading `security-severity` as a number only -- which this script did until it
+was measured against the real ruleset -- silently discards the word form and
+falls back to `level`, which made `critical` unreachable for all 63 of the
+CRITICAL-rated GitLab rules and understated 21 others. Both forms are handled
+below, and the word form is checked first because it is the more specific
+statement of intent.
 """
 
 from __future__ import annotations
@@ -76,6 +88,24 @@ def cvss_to_severity(score: str | float) -> str | None:
     return "info"
 
 
+def word_to_severity(word: str) -> str | None:
+    """Map a word-valued `security-severity` onto a band, or None.
+
+    GitLab's rules write this field as a word rather than a CVSS score, in
+    whatever casing the rule author used -- `CRITICAL`, `Critical`, `MEDIUM`
+    and `Medium` all appear at the pinned commit.
+    """
+    if not isinstance(word, str):
+        return None
+    candidate = word.strip().lower()
+    return candidate if candidate in SEVERITIES else None
+
+
+def severity_from_property(value: object) -> str | None:
+    """Resolve a `security-severity` property in either form it is written."""
+    return word_to_severity(value) or cvss_to_severity(value)
+
+
 def _rules_by_id(run: dict[str, Any]) -> dict[str, dict[str, Any]]:
     driver = run.get("tool", {}).get("driver", {})
     return {
@@ -86,11 +116,17 @@ def _rules_by_id(run: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _severity_of(result: dict[str, Any], rule: dict[str, Any]) -> str:
-    """Resolve a result's severity band, preferring the most specific source."""
+    """Resolve a result's severity band, preferring the most specific source.
+
+    `security-severity` wins over `level` because it is what the rule author
+    actually asserted. For the GitLab ruleset the two routinely disagree --
+    `security-severity: "High"` with `level: warning` -- and trusting `level`
+    there reports a High as medium.
+    """
     properties = rule.get("properties") or {}
-    from_cvss = cvss_to_severity(properties.get("security-severity"))
-    if from_cvss:
-        return from_cvss
+    declared = severity_from_property(properties.get("security-severity"))
+    if declared:
+        return declared
 
     level = result.get("level")
     if not level:
@@ -122,11 +158,35 @@ def _location_of(result: dict[str, Any], strip_prefix: str) -> str:
 
 
 def _first_line(text: str) -> str:
-    """Collapse a message to one table-safe line."""
+    """Collapse a message to one table-safe, inert line.
+
+    Everything here is scanner-controlled: rule messages interpolate matched
+    source, and OSV advisory summaries are upstream text. Three things have to
+    be neutralised, not just the obvious one:
+
+    - `|` would shift the markdown table's columns.
+    - `<` would let the message render as HTML. `<details><summary>` in
+      particular collapses everything after it, hiding the rest of the table.
+    - `<!--` would let a message forge a second `<!-- spvs-scan-id: ... -->`
+      marker. The triage job identifies a scope's issue by that marker, so a
+      forged one makes it update or close the wrong issue. Escaping `<` covers
+      this case too, which is why it is done here rather than by stripping the
+      marker text specifically.
+    """
     line = " ".join(text.split())
     if len(line) > 160:
         line = line[:157].rstrip() + "..."
-    return line.replace("|", "\\|")
+    return line.replace("|", "\\|").replace("<", "&lt;")
+
+
+def _code_cell(text: str) -> str:
+    """Make a value safe to wrap in a markdown code span inside a table.
+
+    Rule ids and file paths land here. A path containing a backtick would end
+    the code span early; one containing `|` would shift the row's columns. Both
+    are legal on disk and so reachable from a pull request.
+    """
+    return text.replace("`", "'").replace("|", "\\|")
 
 
 def read_sarif(path: pathlib.Path, strip_prefix: str) -> list[dict[str, Any]]:
@@ -163,9 +223,17 @@ def read_sarif(path: pathlib.Path, strip_prefix: str) -> list[dict[str, Any]]:
 def read_pip_audit(path: pathlib.Path) -> list[dict[str, Any]]:
     """Extract findings from one `pip-audit --format json` report.
 
-    pip-audit earns its place next to OSV-Scanner by resolving the transitive
-    dependency tree, which OSV-Scanner does not -- it reads a manifest as
-    written. It has no SARIF output, hence this second reader.
+    pip-audit is kept next to OSV-Scanner as a second opinion from a different
+    advisory path: it queries PyPI's own advisory database via the Python
+    Packaging Advisory API, and `--strict` turns a dependency it cannot
+    collect into an error rather than a silently skipped line. It has no SARIF
+    output, hence this second reader.
+
+    Not, as an earlier version of this comment claimed, because OSV-Scanner
+    reads a manifest as written -- it resolves transitive dependencies by
+    default, which is measurable: a requirements file containing only
+    `requests==2.19.0` yields urllib3 and idna advisories, and the tool ships a
+    `--no-resolve` flag to switch that off.
     """
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -189,23 +257,46 @@ def read_pip_audit(path: pathlib.Path) -> list[dict[str, Any]]:
             findings.append(
                 {
                     "tool": "pip-audit",
-                    # pip-audit does not report severity; OSV-Scanner covers
-                    # the same advisories with CVSS, so these are listed for
-                    # their transitive reach rather than ranked.
+                    # pip-audit reports no severity at all, so this band is a
+                    # placeholder and not a judgement. Do not read a
+                    # remediation deadline off a `pip-audit` row: look the
+                    # advisory id up in OSV or GHSA and use that rating.
+                    # SECURITY_SCANNING.md says the same under "Remediation
+                    # policy", because the issue body is where someone will
+                    # actually be making that mistake.
                     "severity": "medium",
                     "rule": vuln.get("id", "(no id)"),
                     "location": f"{name}=={version}",
                     "message": _first_line(
-                        f"{vuln.get('description', '')} Fixed in: {fixed}."
+                        f"Severity not reported by pip-audit; rate from the "
+                        f"advisory. {vuln.get('description', '')} "
+                        f"Fixed in: {fixed}."
                     ),
                 }
             )
     return findings
 
 
-def collect(input_dir: pathlib.Path, strip_prefix: str) -> dict[str, list[dict]]:
-    """Group every report in `input_dir` by the scope encoded in its filename."""
+def collect(
+    input_dir: pathlib.Path,
+    strip_prefix: str,
+    expected_tools: list[str] | None = None,
+) -> dict[str, list[dict]]:
+    """Group every report in `input_dir` by the scope encoded in its filename.
+
+    `expected_tools` names the tools that must have reported on every scope
+    found. It closes the gap between "this report is unreadable" -- which was
+    already fatal -- and "this report never arrived", which was not: a scope
+    whose SAST report is missing but whose SCA report is clean rendered as
+    `0 findings`, and the triage job closed its issue as resolved without the
+    SAST results ever being consulted. An absent report is as much a scan
+    failure as a corrupt one, and has to be as loud.
+
+    pip-audit is deliberately never an expected tool: it legitimately produces
+    no report for a scope with no requirements file.
+    """
     scopes: dict[str, list[dict[str, Any]]] = {}
+    seen_tools: dict[str, set[str]] = {}
     errors: list[str] = []
 
     for path in sorted(input_dir.iterdir()):
@@ -221,12 +312,21 @@ def collect(input_dir: pathlib.Path, strip_prefix: str) -> dict[str, list[dict]]
         if "__" not in path.stem:
             errors.append(f"{path.name}: expected a <tool>__<scope> filename")
             continue
-        scope = path.stem.split("__", 1)[1]
+        tool, scope = path.stem.split("__", 1)
 
         try:
             scopes.setdefault(scope, []).extend(reader(path, strip_prefix))
+            seen_tools.setdefault(scope, set()).add(tool)
         except ScanDataError as exc:
             errors.append(str(exc))
+
+    for scope in sorted(scopes):
+        missing = sorted(set(expected_tools or []) - seen_tools.get(scope, set()))
+        if missing:
+            errors.append(
+                f"{scope}: no report from {', '.join(missing)}; "
+                "a missing report is a scan failure, not a clean scan"
+            )
 
     if errors:
         raise ScanDataError(
@@ -272,20 +372,25 @@ def render(scope: str, findings: list[dict[str, Any]], scanned_on: str) -> str:
     )
     for finding in findings:
         lines.append(
-            f"| {finding['severity']} | {finding['tool']} | `{finding['rule']}` "
-            f"| `{finding['location']}` | {finding['message']} |"
+            f"| {finding['severity']} | {finding['tool']} "
+            f"| `{_code_cell(finding['rule'])}` "
+            f"| `{_code_cell(finding['location'])}` | {finding['message']} |"
         )
 
     lines += [
         "",
-        "Full detail, including code flows and fix guidance, is under "
-        "**Security → Code scanning**, filtered to this scope's categories.",
+        "Full detail for the SARIF-reporting scanners, including code flows and "
+        "fix guidance, is under **Security → Code scanning**, filtered to this "
+        "scope's categories. `pip-audit` rows are the exception: pip-audit has "
+        "no SARIF output, so the table above is the whole record for those.",
         "",
         "This issue is updated in place by each scan rather than reopened, and "
         "closes automatically once the scan comes back clean. Remediation "
         "timeframes and the process for accepting a finding or suppressing a "
-        "false positive are in "
-        "[`SECURITY_SCANNING.md`](../blob/main/SECURITY_SCANNING.md).",
+        "false positive are in `SECURITY_SCANNING.md` at the repository root. "
+        "Named rather than linked: GitHub resolves a relative link in an issue "
+        "body against the repository root, not the issue URL, so the obvious "
+        "`../blob/main/...` form silently 404s.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -305,14 +410,26 @@ def main(argv: list[str] | None = None) -> int:
         default=datetime.date.today().isoformat(),
         help="Date shown in the issue body. Defaults to today.",
     )
+    parser.add_argument(
+        "--expect",
+        default="",
+        help="Comma-separated tool prefixes that must have reported on every "
+        "scope found, e.g. 'opengrep,osv-scanner'. A scope missing one of "
+        "these fails rather than rendering as clean.",
+    )
     args = parser.parse_args(argv)
+    expected_tools = [t for t in args.expect.split(",") if t.strip()]
 
     if not args.input_dir.is_dir():
         print(f"::error::no such input directory: {args.input_dir}", file=sys.stderr)
         return 2
 
     try:
-        scopes = collect(args.input_dir, args.strip_prefix.rstrip("/"))
+        scopes = collect(
+            args.input_dir,
+            args.strip_prefix.rstrip("/"),
+            [t.strip() for t in expected_tools],
+        )
     except ScanDataError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
