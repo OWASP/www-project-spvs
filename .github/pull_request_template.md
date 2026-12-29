@@ -33,7 +33,7 @@ Delete rows that do not apply.
 - [ ] New rows sit under the correct section marker, markers themselves unedited
 - [ ] Mappings checked against source (NIST 800-53, NIST SSDF, OWASP CI/CD Top 10)
 - [ ] Any counts or figures quoted in prose were regenerated from the requirements CSV
-- [ ] Links resolve; relative links used in repo docs, absolute links in `index.md` / `info.md`
+- [ ] Links resolve, and are relative to the repository
 - [ ] No changes to locked release folders (`1.0/`, `1.5/`, `1.6/`)
 
 ## Anything a reviewer should look at closely
