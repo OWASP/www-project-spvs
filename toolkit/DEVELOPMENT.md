@@ -20,10 +20,12 @@ meet the SPVS 2.0 Level 1 dependency controls:
 - Every change is scanned for known vulnerabilities before merge (V3.7.4),
   via `.github/workflows/toolkit-security-scan.yaml`, which runs
   OSV-Scanner over every manifest and lockfile in a tool folder and
-  `pip-audit` over every `requirements*.txt` in one. OSV-Scanner reads a
-  manifest as written; `pip-audit` resolves the transitive tree, which is
-  why both run. The same workflow runs OpenGrep over the folder's source,
-  and Dependabot keeps the pins current. See
+  `pip-audit` over every `requirements*.txt` in one. Both resolve the
+  transitive tree; they run together because they query different
+  advisory databases (OSV.dev and PyPI's own), and because
+  `pip-audit --strict` fails on a dependency it cannot collect. The same
+  workflow runs OpenGrep over the folder's source, and Dependabot keeps
+  the pins current. See
   [`SECURITY_SCANNING.md`](../SECURITY_SCANNING.md) for the whole
   arrangement, including what it does *not* cover.
 
@@ -174,14 +176,22 @@ For any `SKILL.md` in this repo:
 
 Worth a deliberate check whenever you touch code here.
 
-Five of these are now also enforced automatically, by
-`.github/opengrep/spvs-repo-invariants.yaml`: the spreadsheet-formula-injection
-sink, `innerHTML` concatenation, disabled TLS verification, a missing request
-timeout, and `${{ }}` in a `run:` body. Those are the mechanically checkable
-ones, and they are marked **[enforced]** below. The rest still need a human --
-a rule cannot tell whether a comment justifying an SSRF non-risk is *correct*,
-only that one exists. Do not read an automated pass as having checked this
-list.
+Five of these are now also enforced automatically and are marked **[enforced]**
+below. Four are checked by `.github/opengrep/spvs-repo-invariants.yaml` over
+the code in this folder: the spreadsheet-formula-injection sink, `innerHTML`
+assignment, disabled TLS verification, and a missing request timeout.
+
+The fifth -- `${{ }}` in a `run:` body -- is enforced for *this repository's
+workflows* by zizmor's `template-injection` audit in
+`.github/workflows/pipeline-definition-scan.yaml`, not by the OpenGrep rule.
+There is an OpenGrep rule for it too, but the SAST job scans only `toolkit/*/`,
+so that rule applies to a workflow file shipped *inside* a tool and to nothing
+else. Worth knowing which tool is actually watching: if the next toolkit entry
+is a GitHub Action, both apply; today only zizmor does.
+
+The rest still need a human -- a rule cannot tell whether a comment justifying
+an SSRF non-risk is *correct*, only that one exists. Do not read an automated
+pass as having checked this list.
 
 - Never log, print, or persist an auth token/secret -- hold it in memory
   only, for exactly as long as it's needed.

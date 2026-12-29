@@ -15,10 +15,10 @@ rules themselves.
 The engine is healthy; its rules are the hard part. Three sources were
 considered and two rejected:
 
-- **`opengrep/opengrep-rules` is archived.** It was forked from `semgrep-rules`
-  on 2024-12-13 and has had no commit since 2025-11-28. Pointing a scanner at
-  an abandoned ruleset is worse than having none: it reports clean against
-  advisories that stopped being written two years ago.
+- **`opengrep/opengrep-rules` is archived.** The GitHub API reports it created
+  and last pushed on the same day, 2025-11-28, and `archived: true`. Pointing a
+  scanner at an abandoned ruleset is worse than having none: it reports clean
+  against advisories nobody is writing.
 - **`semgrep/semgrep-rules` is not open source.** Since December 2024 it has
   been under the Semgrep Rules License v1.0, which grants use "for your own
   internal business purposes" and forbids distributing the rules or making them
@@ -61,11 +61,22 @@ excluded path is ever added back to a `--config` line by mistake, the scan
 fails on a missing directory instead of quietly applying a rule we have no
 license for.
 
-As of the pinned commit this yields **236 rules** from 232 files. One upstream
-rule (`python_exec_rule-linux-command-wildcard-injection`) uses a
+As of the pinned commit the three allowed trees yield **231 rules from 231
+files**; the five local rules below bring the total the scan loads to **236
+from 232**. One upstream rule
+(`python_exec_rule-linux-command-wildcard-injection`) uses a
 `metavariable-regex` field OpenGrep does not recognise; the engine logs a
-warning and loads the rule without it. `--skip-invalid-configs` keeps that from
-aborting the run while still letting a genuine scan failure fail the job.
+**warning**, skips the field, and loads the rule.
+
+That warning is also why `--skip-invalid-configs` is *not* what keeps the run
+alive — the ruleset validates clean without it. What the flag actually does is
+let `scan` continue past a rule that will not load **at all**, which is a
+liability rather than a safeguard: measured, a single mistyped `languages:` key
+drops three of the five local rules, misses the regression they exist to catch,
+and still exits 0 with a valid SARIF. The scan job therefore runs
+`opengrep scan --validate` as a separate, preceding step, without that flag, and
+fails on a non-zero exit. Keep both: validate is the gate, the flag is only
+belt-and-braces behind it.
 
 ## `spvs-repo-invariants.yaml`
 
@@ -74,18 +85,26 @@ aborting the run while still letting a genuine scan failure fail the job.
 re-verify one of its items by hand on every change to `generate_workbook.py`.
 These rules make the checkable subset executable:
 
-| Rule | Severity | Enforces |
-|---|---|---|
-| `spvs-xlsxwriter-untyped-write` | ERROR | Cells are written with typed `write_string`/`write_number`, never the generic `write()` |
-| `spvs-innerhtml-string-concatenation` | ERROR | No DOM content built by concatenating into `innerHTML`/`outerHTML` |
-| `spvs-tls-verification-disabled` | ERROR | No `verify=False`, no unverified SSL context |
-| `spvs-outbound-request-without-timeout` | WARNING | Every outbound request sets a timeout |
-| `spvs-actions-expression-in-run-body` | ERROR | No `${{ ... }}` interpolated into a workflow `run:` body |
+| Rule | Severity | Enforces | Scanned where |
+|---|---|---|---|
+| `spvs-xlsxwriter-untyped-write` | ERROR | Cells are written with typed `write_string`/`write_number`, never the generic `write()`, in either row/column or A1 addressing | `toolkit/*/` |
+| `spvs-innerhtml-string-concatenation` | ERROR | Nothing but a string literal is assigned to `innerHTML`/`outerHTML` or passed to `insertAdjacentHTML` | `toolkit/*/` |
+| `spvs-tls-verification-disabled` | ERROR | No `verify=False`, no unverified SSL context | `toolkit/*/` |
+| `spvs-outbound-request-without-timeout` | WARNING | Every outbound request sets a timeout | `toolkit/*/` |
+| `spvs-actions-expression-in-run-body` | ERROR | No `${{ ... }}` interpolated into a workflow `run:` body | `toolkit/*/` only — see below |
 
-### Two rules that were measured and changed
+**The last row carries a caveat that matters.** The SAST job scans `toolkit/*/`
+and nothing else, and there is currently no YAML under `toolkit/` at all, so
+this rule fires on nothing today. It is there for the tool folders that will
+ship workflow files — a GitHub Action is on the toolkit roadmap. For *this*
+repository's own workflows, the control is zizmor's `template-injection` audit
+in `pipeline-definition-scan.yaml`, not this rule. `toolkit/DEVELOPMENT.md`
+says which is which on the checklist item itself.
 
-Both are worth knowing about, because each is a way a rule can look right and
-check nothing.
+### Four rules that were measured and changed
+
+Each is a way a rule can look right and check nothing. All four were found by
+writing fixtures and checking what actually fired, not by reading the patterns.
 
 **The spreadsheet rule was a taint rule, and it did not work.** Sources
 `csv.DictReader`/`csv.reader`, sinks the untyped writers. It passed on a
@@ -110,10 +129,41 @@ dashboard legitimately builds `COUNTIFS` and `IFERROR` formulas from f-strings
 over the script's own stage names and row numbers, which `SECURITY_REVIEW.md`
 records as fine.
 
-Also note that `spvs-actions-expression-in-run-body` overlaps zizmor's
-`template-injection` audit. It is kept so the finding carries the
-repo-specific explanation, including that this repository has shipped that bug
-once already.
+**The spreadsheet rule missed A1 notation.** Discriminating a worksheet write
+from a file handle's by "three or more positional arguments" is what made the
+rule work at all — and it is also what made `ws.write("A6", "=1+1")` invisible.
+That is a documented XlsxWriter call that promotes a leading `=` to a live
+formula exactly as the row/column form does, and it has two arguments. A second
+pattern requiring a string-literal first argument now covers it, which keeps a
+plain `handle.write(text)` out.
+
+**The `innerHTML` rule flagged one thing it shouldn't and missed three it
+should.** Measured against a fixture:
+
+| Line | Before | After |
+|---|---|---|
+| `` el.innerHTML = `<b>static</b>` `` | flagged (false positive) | clean |
+| `el.innerHTML = note` | **clean (false negative)** | flagged |
+| `el.innerHTML = rows.map(r => ...).join("")` | **clean (false negative)** | flagged |
+| `el.insertAdjacentHTML('beforeend', note)` | **clean (false negative)** | flagged |
+| `el.innerHTML = a + b` | flagged | flagged |
+
+The concatenation-only patterns missed `innerHTML = someVariable`, which is the
+commonest shape of DOM-based XSS by a distance, and the `pattern-not` meant to
+allow non-interpolated template literals simply did not work. The rule now
+matches any assignment and excludes string literals, which is what that
+`pattern-not` was reaching for.
+
+**The workflow-expression rule missed every `run:` body in this repository.**
+`metavariable-regex` does not treat `.` as matching a newline, so
+`.*\$\{\{.*` matched only a single-line `run: echo "${{ ... }}"`. Every `run:`
+in this repo is a `run: |` block scalar, and all of them went unflagged — the
+rule reported clean on precisely the code it exists to check. `(?s)` fixes it;
+block and folded scalars are both covered now.
+
+The same rule overlaps zizmor's `template-injection` audit. It is kept so a
+finding inside a toolkit tool carries the repo-specific explanation, including
+that this repository has shipped that bug once already.
 
 ## Maintenance
 
@@ -128,6 +178,13 @@ After editing any rule:
 ```sh
 opengrep scan --validate --config .github/opengrep
 ```
+
+The scan workflow runs that same command as a gating step, so a rule that will
+not load fails CI rather than silently reducing coverage. **Do not treat
+`--validate` as sufficient on its own.** It proves a rule parses, not that it
+matches anything: every one of the four defects above passed validation. A rule
+change needs a fixture — one file that must be flagged, one that must not —
+checked by running the scanner.
 
 Both the OpenGrep version and the `sast-rules` commit are pinned in
 `.github/workflows/toolkit-security-scan.yaml`. Re-resolve them at each SPVS
