@@ -12,42 +12,32 @@ Thank you for your interest in contributing to SPVS. We welcome all contribution
 | `toolkit/` | Reference tools maintained by the project, showing how released controls can be checked against a real pipeline. **Not open for third-party tool submissions**, and licensed Apache-2.0 rather than CC BY-SA. See [toolkit/README.md](toolkit/README.md). |
 | `docs/` | Background and context: scope, principles, stages, audience, framework comparison, articles. Not version-specific. |
 | `assets/images/` | Banners and logos. |
-| `index.md`, `info.md`, `leaders.md`, `project.owasp.yaml` | **The live OWASP project page.** See below. |
+| `project.owasp.yaml` | Machine-readable OWASP project metadata. Validated in CI against the [OWASP schema](https://github.com/OWASP/nest-schema). See below. |
 | `README.md`, `RELEASE.md`, `CONTRIBUTING.md` | Repository documentation. |
 | `.github/` | Issue and PR templates, `CODEOWNERS`, and CI: metadata validation and the locked-release guard. |
-| `404.html`, `_config.yml`, `Gemfile` | Jekyll scaffolding. Rarely needs touching. |
 
-Link style differs by file, and it matters:
+Links between files in this repository are **relative**. Everything here is read on GitHub,
+so `2.0/OWASP_SPVS_How_To_Use_SPVS.md` is correct and the full
+`https://github.com/OWASP/www-project-spvs/blob/main/...` form is not needed.
 
-- `index.md` and `info.md` are rendered off-site by OWASP Nest, so every link in them
-  must be **absolute**.
-- `README.md`, `RELEASE.md`, `CONTRIBUTING.md` and everything in `docs/` are only ever
-  read on GitHub, so they use **relative** links.
-
-### The four files that are the public website
+### The public project page
 
 The project page at
-<https://owasp.org/projects/secure-pipeline-verification-standard-spvs> is built from
-this repository. **Editing these four files changes what the public sees**, usually
-within a day:
+<https://owasp.org/projects/secure-pipeline-verification-standard-spvs> is **no longer built
+from this repository**. OWASP has moved project pages onto a content management system, and
+the page is now edited by the project leaders through the OWASP administrator portal.
+Changes to `README.md` or anything under `docs/` will not appear there; the page has to be
+updated in the portal as well.
 
-| File | What it drives on owasp.org |
-|---|---|
-| `index.md` | The whole page. Front matter sets the title, pitch, tags, project level, and type; each `##` heading in the body becomes a navigation entry. |
-| `info.md` | The "Project Resources" sidebar and the Builder / Defender / Breaker badges. |
-| `leaders.md` | The "Project Leaders" cards. |
-| `project.owasp.yaml` | Machine-readable metadata: classification, type, license, leaders, Slack, repositories. Validated in CI against the [OWASP schema](https://github.com/OWASP/nest-schema). |
+The one piece of page-facing content still kept here is `project.owasp.yaml`: classification,
+type, license, leaders, Slack channel, repositories and logo URLs. Two rules when editing it:
 
-Three rules when editing them:
-
-1. **They must stay in the repository root.** OWASP Nest fetches them by hardcoded
-   `raw.githubusercontent.com` URL. Moving them into a subfolder blanks the page.
-2. **Every link must be absolute.** The page is served from `owasp.org/projects/...`,
-   so a relative link like `2.0/OWASP_SPVS_How_To_Use_SPVS.md` resolves to the wrong
-   place and 404s. Use the full `https://github.com/OWASP/www-project-spvs/blob/main/...` form.
-3. **Keep `index.md` and `project.owasp.yaml` in agreement** on name, pitch, tags,
-   `level`, and `type`. `type` must be one of `code`, `documentation`, or `tool`;
-   anything else renders as "Other".
+1. **It stays in the repository root** with the `*.owasp.yaml` name, which is what
+   [`.github/workflows/validate-owasp-metadata.yaml`](.github/workflows/validate-owasp-metadata.yaml)
+   matches on.
+2. **`type` must be one of `code`, `documentation` or `tool`**; anything else is recorded as
+   "Other". Keep `name`, `pitch` and `tags` in agreement with
+   [README.md](README.md) and with the portal copy of the page.
 
 ## Contributing to SPVS
 

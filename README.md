@@ -21,6 +21,32 @@ can start where they are and work upward. Every requirement is phrased as a
 Think of it as the [ASVS](https://owasp.org/www-project-application-security-verification-standard/)
 for pipelines. Background and design rationale are in [docs/about.md](docs/about.md).
 
+## Why Pipelines Are the Target
+
+Attackers worked out that compromising the pipeline that builds a thousand applications
+beats attacking a thousand applications. Sonatype tracked over 512,000 new malicious
+packages in 2024 alone, a 156% increase year over year. GitGuardian found 23.7 million new
+hardcoded secrets in public GitHub repositories in the same period.
+
+The incidents follow the same shape, and each one hit a different part of the pipeline:
+
+| Incident | What was compromised |
+|---|---|
+| SolarWinds (2020) | Build environment; backdoored updates reached 18,000 customers, undetected for nine months |
+| Codecov (2021) | A misconfigured Docker image let attackers alter an uploader script and exfiltrate CI secrets |
+| CircleCI (2023) | A stolen session cookie from an engineer's laptop; every customer had to rotate every secret |
+| XZ Utils (2024) | Maintainer trust, built patiently over two years before the backdoor landed |
+| tj-actions (2025) | A GitHub Action used by 23,000+ repositories, dumping secrets into public workflow logs |
+
+Most teams scan dependencies but never threat model the pipeline itself. They sign
+artifacts but leave release governance undefined. They monitor production but not the build
+environment. SPVS exists because pipeline security needs end-to-end coverage, and nothing
+else covered the whole span.
+
+Further reading:
+[Pipeline Attacks Are Getting Worse](docs/articles/pipeline-attacks-are-getting-worse.md)
+and [Why We Created OWASP SPVS](docs/articles/why-we-created-spvs.md).
+
 ## Latest Stable Version
 
 The current release is **SPVS 2.0** (November 2026).
@@ -85,14 +111,17 @@ Level 3. Each control is marked at the lowest level where it applies.
 
 ## Requirement Categories
 
-| Stage | Sub-categories | Controls | Covers |
-|---|---:|---:|---|
-| [V1 Plan](docs/stages.md#v1-plan) | 9 | 64 | Policy, risk assessment, identity, training, endpoint and tool hardening, AI asset governance |
-| [V2 Develop](docs/stages.md#v2-develop) | 7 | 39 | Secure coding, pre-commit scanning, credential hygiene, dependency screening |
-| [V3 Integrate (CI)](docs/stages.md#v3-integrate-ci) | 13 | 101 | Build environment, artifact integrity, SBOM and provenance, AI agent execution controls |
-| [V4 Release (CD)](docs/stages.md#v4-release-cd) | 10 | 42 | Final assessments, change control, deployment, adversarial testing, AIBOM gates |
-| [V5 Operate](docs/stages.md#v5-operate) | 9 | 45 | Access audit, patching, monitoring, incident response, agent observability |
-| | **48** | **291** | |
+| Stage | Sub-categories | Controls | L1 | L2 | L3 | Covers |
+|---|---:|---:|---:|---:|---:|---|
+| [V1 Plan](docs/stages.md#v1-plan) | 9 | 64 | 28 | 28 | 8 | Policy, risk assessment, identity, training, endpoint and tool hardening, AI asset governance |
+| [V2 Develop](docs/stages.md#v2-develop) | 7 | 39 | 13 | 25 | 1 | Secure coding, pre-commit scanning, credential hygiene, dependency screening |
+| [V3 Integrate (CI)](docs/stages.md#v3-integrate-ci) | 13 | 101 | 32 | 49 | 20 | Build environment, artifact integrity, SBOM and provenance, AI agent execution controls |
+| [V4 Release (CD)](docs/stages.md#v4-release-cd) | 10 | 42 | 7 | 22 | 13 | Final assessments, change control, deployment, adversarial testing, AIBOM gates |
+| [V5 Operate](docs/stages.md#v5-operate) | 9 | 45 | 5 | 22 | 18 | Access audit, patching, monitoring, incident response, agent observability |
+| | **48** | **291** | **85** | **146** | **60** | |
+
+The L1, L2 and L3 columns count the controls introduced at each level, not the cumulative
+total; see [Verification Levels](#verification-levels) above.
 
 ---
 
@@ -147,6 +176,13 @@ they join the standard.
 └── community-controls/                          proposed controls
 ```
 
+| Release | What it added |
+|---|---|
+| [2.0](2.0/OWASP_SPVS-2.0-Release_Notes.md), Nov 2026 (current) | 1.0, 1.5 and 1.6 unified into 291 controls across 48 sub-categories, with control names, tags, source traceability, rebalanced levels, and updated NIST and CI/CD Top 10 mappings |
+| [1.6](1.6/Release_Notes_OWASP_SPVS_1.6.md), Aug 2026 | Supply chain attack response, written from the TeamPCP, Shai-Hulud, Axios/OpenAI, Miasma, Mastra and IDE extension incidents |
+| [1.5](1.5/Release_Notes_OWASP_SPVS_1.5-AI-Pipeline-Security.md), Apr 2026 | AI and agentic pipeline security, as a community feedback edition |
+| [1.0](1.0/1.0_Release_Notes.md), Oct 2025 | The original standard: five stages, three levels, NIST 800-53 mappings |
+
 Full policy, including what "locked" means, is in [RELEASE.md](RELEASE.md).
 
 ## Contributing
@@ -158,17 +194,35 @@ heavy, untestable or missing, that reaction is what we published for.
 - **Correct an existing one** per [CONTRIBUTING.md](CONTRIBUTING.md#editing-an-existing-control).
 - **Report a problem** by [opening an issue](https://github.com/OWASP/www-project-spvs/issues).
 - **Join the team.** See [JOINING_THE_TEAM.md](JOINING_THE_TEAM.md).
-- **Talk to us** in [#owasp-spvs](https://owasp.slack.com/archives/C0AQW879656) on OWASP Slack.
+- **Talk to us** in [#owasp-spvs](https://owasp.slack.com/archives/C0AQW879656) on OWASP
+  Slack. New to the workspace? [Get an invite](https://owasp.org/slack/invite) first.
+
+## Project Information
+
+| | |
+|---|---|
+| Classification | Incubator Project, Documentation |
+| Audience | Builder, Defender, Breaker |
+| Current release | 2.0 (November 2026) |
+| License | [CC BY-SA 4.0](LICENSE.md), Apache-2.0 for [`toolkit/`](toolkit/) |
+
+- [Project page on owasp.org](https://owasp.org/projects/secure-pipeline-verification-standard-spvs)
+- [OWASP SPVS on LinkedIn](https://www.linkedin.com/company/owasp-spvs/)
+- [#owasp-spvs on OWASP Slack](https://owasp.slack.com/archives/C0AQW879656)
+
+Machine-readable project metadata lives in
+[`project.owasp.yaml`](project.owasp.yaml).
 
 ## Project Leaders
 
 SPVS is led by:
 
-- [Farshad Abasi](https://github.com/fabasi-owasp)
-- [Cameron Walters](https://github.com/Cameron-w-owasp)
-- [Evan Borysko](https://github.com/eborysko)
+- Farshad Abasi, [@fabasi-owasp](https://github.com/fabasi-owasp), <farshad.abasi@owasp.org>
+- Cameron Walters, [@Cameron-w-owasp](https://github.com/Cameron-w-owasp), <cameron.w@owasp.org>
+- Evan Borysko, [@eborysko](https://github.com/eborysko), <evan.borysko@owasp.org>
 
-Contact details are on the [project page](https://owasp.org/projects/secure-pipeline-verification-standard-spvs).
+To report a security issue rather than contact a leader directly, follow
+[SECURITY.md](SECURITY.md).
 
 ---
 
