@@ -313,4 +313,10 @@ All contributors to OWASP projects are asked to abide by the
 
 ---
 
-🔍 Why did the SPVS framework start a band? It already had great stages.
+<p align="center">
+  <img alt="OWASP SPVS: assess and improve the security maturity of your software delivery pipeline, across all five stages" src="assets/images/spvs-hero.png" width="600">
+</p>
+
+<p align="center">
+  🔍 Why did the SPVS framework start a band? It already had great stages.
+</p>
