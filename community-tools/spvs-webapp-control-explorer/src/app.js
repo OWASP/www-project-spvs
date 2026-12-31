@@ -2003,7 +2003,12 @@
     // Read the hash before anything renders: render() calls
     // writeStateToUrl(), which rewrites the URL from `state` and would
     // erase the incoming #V3.7.1 before it could be acted on.
-    var initialReqId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    var initialReqId = "";
+    try {
+      initialReqId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    } catch (e) {
+      // Malformed percent-encoding in the hash: start with no control open.
+    }
     readStateFromUrl();
     wireTheme();
     wireDensity();
