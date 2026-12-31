@@ -70,13 +70,29 @@ jobs:
         run: |
           set -euo pipefail
           tmp="$(mktemp -d)"
-          unzip -oq SPVS_2.0_Audit_Workbook.xlsx -d "$tmp/committed"
-          python src/generate_workbook.py
-          unzip -oq SPVS_2.0_Audit_Workbook.xlsx -d "$tmp/rebuilt"
-          # -q: these XML parts are single enormous lines, so a full diff is
-          # unreadable. Naming the part that differs is the actionable bit.
-          if ! diff -rq "$tmp/committed" "$tmp/rebuilt"; then
-            echo "::error file=toolkit/spvs-xlsx-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx::The committed workbook does not match the output of src/generate_workbook.py. Run 'python src/generate_workbook.py' from the tool root and commit the result."
+          # Every committed workbook, so a drift in one theme cannot hide
+          # behind the other being current.
+          shopt -s nullglob
+          books=(SPVS_2.0_Audit_Workbook_*.xlsx)
+          if [ ${#books[@]} -eq 0 ]; then
+            echo "::error::No SPVS_2.0_Audit_Workbook_*.xlsx found to check."
             exit 1
           fi
-          echo "Committed workbook matches the generator."
+          for book in "${books[@]}"; do
+            mkdir -p "$tmp/committed/$book" "$tmp/rebuilt/$book"
+            unzip -oq "$book" -d "$tmp/committed/$book"
+          done
+          python src/generate_workbook.py
+          status=0
+          for book in "${books[@]}"; do
+            unzip -oq "$book" -d "$tmp/rebuilt/$book"
+            # -q: these XML parts are single enormous lines, so a full diff
+            # is unreadable. Naming the part that differs is the actionable
+            # bit.
+            if ! diff -rq "$tmp/committed/$book" "$tmp/rebuilt/$book"; then
+              echo "::error file=toolkit/spvs-xlsx-audit-workbook/$book::$book does not match the output of src/generate_workbook.py. Run 'python src/generate_workbook.py' from the tool root and commit the result."
+              status=1
+            fi
+          done
+          [ "$status" -eq 0 ] && echo "Committed workbooks (${#books[@]}) match the generator."
+          exit "$status"

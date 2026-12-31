@@ -1,13 +1,23 @@
-"""Generate ../SPVS_2.0_Audit_Workbook.xlsx from the live SPVS 2.0 requirements CSV.
+"""Generate the SPVS 2.0 audit workbooks from the live SPVS 2.0 requirements CSV.
 
-Re-run this after the source CSV changes and commit the regenerated .xlsx,
-from the tool root (not from inside src/):
+Writes ../SPVS_2.0_Audit_Workbook_Light.xlsx and ..._Dark.xlsx: the same
+workbook in two color themes. Re-run this after the source CSV changes and
+commit both regenerated files, from the tool root (not from inside src/):
 
     python3 src/generate_workbook.py
 
+Add --theme light|dark to build just one. The default builds both, because
+they are one workbook in two palettes and building one alone is how they
+drift apart. CI rebuilds them and fails if either differs from what is
+committed.
+
 Add --demo to write a throwaway copy pre-filled with a plausible audit in
 progress. That exists so the Dashboard's charts can be screenshotted with
-real numbers in them; the demo file is never committed.
+real numbers in them; the demo files are never committed.
+
+Colors live in THEMES and nowhere else -- there are no hex literals past
+that table. The dark palette is the SPVS Visualizer's, taken from that
+tool's src/app/tokens.css, so the toolkit reads as one product.
 
 Never hand-edit the Controls sheet's structure. The generated columns
 (everything up to Status) come from the requirements CSV; only the audit
@@ -56,10 +66,10 @@ import xlsxwriter
 
 # This script lives in src/, one directory deeper than the tool root, hence the extra ../.
 SOURCE_CSV = Path(__file__).parent / "../../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv"
-# The .xlsx is this tool's entry point -- it belongs at the tool root (where
-# someone double-clicks it), not inside src/ alongside the script that builds it.
-OUTPUT_XLSX = Path(__file__).parent / "../SPVS_2.0_Audit_Workbook.xlsx"
-DEMO_XLSX = Path(__file__).parent / "../SPVS_2.0_Audit_Workbook_demo.xlsx"
+# The .xlsx files are this tool's entry points -- they belong at the tool
+# root (where someone double-clicks one), not inside src/ alongside the
+# script that builds them. See output_path() for the naming.
+TOOL_ROOT = Path(__file__).parent / ".."
 
 # Pinned rather than left to default to "now": XlsxWriter writes the creation
 # time into docProps/core.xml, which would make two builds of identical
@@ -71,27 +81,101 @@ WORKBOOK_CREATED = date(2026, 11, 17)
 STAGES_ORDERED = ["Plan", "Develop", "Integrate (CI*)", "Release (CD*)", "Operate"]
 STATUS_VALUES = ["Not Started", "In Progress", "Implemented", "Not Applicable", "N/A - Compensating Control"]
 
-# --- palette -------------------------------------------------------------
-# One place to change the workbook's look. Deep navy headers with a cyan
-# accent: readable when printed in greyscale, and distinct from Excel's own
-# default blue so a generated sheet doesn't look like an untouched template.
-INK = "#0F1D30"
-INK_LIGHT = "#1C3252"
-ACCENT = "#1E88A8"
-PAPER = "#F4F7FA"
-RULE = "#C9D4E0"
-MUTED = "#5A6B7F"
-
-# Background/foreground hex pair per status, used for the Controls sheet's
-# conditional-formatting rules and as the chart slice colors so a status
-# means the same color everywhere in the workbook.
-STATUS_COLORS = {
-    "Not Started": ("#D9D9D9", "#444444"),
-    "In Progress": ("#FFE8B3", "#7A5200"),
-    "Implemented": ("#C6EFCE", "#006100"),
-    "Not Applicable": ("#D9E1F2", "#1F4E78"),
-    "N/A - Compensating Control": ("#E2D9F3", "#4B2E83"),
+# --- palettes ------------------------------------------------------------
+#
+# One table defines the workbook's whole look, so a theme is a data change
+# rather than a code change. Every color the generator writes is read from
+# here; there are no hex literals past this block.
+#
+# "light" is the original scheme and must stay byte-for-byte what it was:
+# deep navy headers with a cyan accent, readable printed in greyscale and
+# distinct from Excel's default blue so a generated sheet doesn't look like
+# an untouched template.
+#
+# "dark" is not invented here. It is the SPVS Visualizer's dark theme, from
+# that tool's src/app/tokens.css under :root[data-theme="dark"], so the
+# workbook and the browser tools read as one product. The `token` comments
+# name the custom property each value comes from -- keep them, they are how
+# a reviewer checks this against the source.
+#
+# Roles, in both themes:
+#   ink        title band background
+#   on_ink     text on the title band
+#   on_ink_dim secondary text on the title band
+#   ink_light  table header background
+#   accent     links, KPI percentages, data bars, tab colors
+#   paper      KPI card and total-row background
+#   rule       cell borders and chart gridlines
+#   muted      labels and secondary text
+#   body_bg    sheet fill; None leaves Excel's own canvas showing
+#   body_text  default text color; None leaves Excel's default
+#   band       alternating row fill; None means use the table style's own
+#   chart_bg   chart area fill; None leaves it white
+THEMES = {
+    "light": {
+        "ink": "#0F1D30",
+        "on_ink": "white",
+        "on_ink_dim": "#B8C7D9",
+        "ink_light": "#1C3252",
+        "accent": "#1E88A8",
+        "paper": "#F4F7FA",
+        "rule": "#C9D4E0",
+        "muted": "#5A6B7F",
+        # The light workbook sits on Excel's own white canvas and gets its
+        # banding from the built-in table style, which is what makes it
+        # look like a normal spreadsheet rather than a themed one.
+        "body_bg": None,
+        "body_text": None,
+        "band": None,
+        "chart_bg": None,
+        "table_style": "Table Style Medium 2",
+        "banded_rows": True,
+        # Background/foreground hex pair per status, used for the Controls
+        # sheet's conditional-formatting rules and as the chart slice colors
+        # so a status means the same color everywhere in the workbook.
+        "status": {
+            "Not Started": ("#D9D9D9", "#444444"),
+            "In Progress": ("#FFE8B3", "#7A5200"),
+            "Implemented": ("#C6EFCE", "#006100"),
+            "Not Applicable": ("#D9E1F2", "#1F4E78"),
+            "N/A - Compensating Control": ("#E2D9F3", "#4B2E83"),
+        },
+    },
+    "dark": {
+        "ink": "#0a0b0f",        # token --bg
+        "on_ink": "#edeff2",     # token --text
+        "on_ink_dim": "#8d94a3",  # token --text-muted
+        "ink_light": "#1a1d25",  # token --surface-2
+        "accent": "#6d9bff",     # token --accent
+        "paper": "#1a1d25",      # token --surface-2
+        "rule": "#272b36",       # token --border
+        "muted": "#8d94a3",      # token --text-muted
+        "body_bg": "#13151b",    # token --surface
+        "body_text": "#edeff2",  # token --text
+        "band": "#1a1d25",       # token --surface-2
+        "chart_bg": "#13151b",   # token --surface
+        # Excel's built-in table styles are all light, and their banding
+        # paints over our fills. Dark 11 is the least opinionated of the
+        # dark set; banding is switched off and redone as a conditional
+        # format so it uses the token palette rather than Excel's theme.
+        "table_style": "Table Style Dark 11",
+        "banded_rows": False,
+        # Text in the status token, on a 15% tint of that token over
+        # --surface #13151b -- tokens.css sizes these colors for text on a
+        # tint of themselves. Recompute as 0.15*token + 0.85*surface.
+        # --status-not-met has no workbook equivalent: there is no
+        # "failed" status, only "Not Started".
+        "status": {
+            "Not Started": ("#26282f", "#8f949e"),               # --status-not-assessed
+            "In Progress": ("#322b20", "#e0a93d"),               # --status-partial
+            "Implemented": ("#193028", "#3ec971"),               # --status-met
+            "Not Applicable": ("#282a33", "#a0a4ba"),            # --status-not-applicable
+            "N/A - Compensating Control": ("#182f32", "#35c4b4"),  # --status-compensating
+        },
+    },
 }
+
+DEFAULT_THEME = "light"
 
 # --- Controls sheet columns ----------------------------------------------
 #
@@ -253,70 +337,117 @@ def _load_controls() -> list[dict]:
     return controls
 
 
-def _build_formats(workbook: xlsxwriter.Workbook) -> dict:
+def _build_formats(workbook: xlsxwriter.Workbook, theme: dict) -> dict:
     """Every cell format used in the workbook, named by role rather than by appearance."""
+    # On a light theme these are absent, so Excel's defaults apply and the
+    # emitted XML is identical to what this script produced before themes
+    # existed. On a dark theme they carry the surface fill and text color
+    # every format needs, since an unstyled cell would render black on
+    # white in the middle of a dark sheet.
+    base: dict = {}
+    if theme["body_bg"] is not None:
+        base["bg_color"] = theme["body_bg"]
+    if theme["body_text"] is not None:
+        base["font_color"] = theme["body_text"]
+
+    def fmt(**props) -> object:
+        """A format carrying the theme's body fill unless it sets its own."""
+        return workbook.add_format({**base, **props})
+
     return {
-        "title": workbook.add_format(
-            {"bold": True, "font_size": 20, "font_color": "white", "bg_color": INK, "valign": "vcenter"}
+        "title": fmt(
+            bold=True, font_size=20, font_color=theme["on_ink"],
+            bg_color=theme["ink"], valign="vcenter",
         ),
-        "subtitle": workbook.add_format(
-            {"font_size": 10, "font_color": "#B8C7D9", "bg_color": INK, "valign": "vcenter"}
+        "subtitle": fmt(
+            font_size=10, font_color=theme["on_ink_dim"],
+            bg_color=theme["ink"], valign="vcenter",
         ),
-        "section": workbook.add_format(
-            {"bold": True, "font_size": 12, "font_color": INK, "bottom": 2, "border_color": ACCENT}
+        "section": fmt(
+            bold=True, font_size=12, font_color=theme["body_text"] or theme["ink"],
+            bottom=2, border_color=theme["accent"],
         ),
-        "kpi_value": workbook.add_format(
-            {"bold": True, "font_size": 26, "font_color": INK, "bg_color": PAPER,
-             "align": "center", "valign": "vcenter", "border": 1, "border_color": RULE}
+        "kpi_value": fmt(
+            bold=True, font_size=26, font_color=theme["body_text"] or theme["ink"],
+            bg_color=theme["paper"], align="center", valign="vcenter",
+            border=1, border_color=theme["rule"],
         ),
-        "kpi_value_pct": workbook.add_format(
-            {"bold": True, "font_size": 26, "font_color": ACCENT, "bg_color": PAPER, "num_format": "0%",
-             "align": "center", "valign": "vcenter", "border": 1, "border_color": RULE}
+        "kpi_value_pct": fmt(
+            bold=True, font_size=26, font_color=theme["accent"], bg_color=theme["paper"],
+            num_format="0%", align="center", valign="vcenter",
+            border=1, border_color=theme["rule"],
         ),
-        "kpi_label": workbook.add_format(
-            {"font_size": 9, "font_color": MUTED, "bg_color": PAPER, "align": "center",
-             "valign": "vcenter", "border": 1, "border_color": RULE}
+        "kpi_label": fmt(
+            font_size=9, font_color=theme["muted"], bg_color=theme["paper"],
+            align="center", valign="vcenter", border=1, border_color=theme["rule"],
         ),
-        "th": workbook.add_format(
-            {"bold": True, "font_color": "white", "bg_color": INK_LIGHT, "border": 1,
-             "border_color": INK_LIGHT, "align": "left", "valign": "vcenter"}
+        "th": fmt(
+            bold=True, font_color=theme["on_ink"], bg_color=theme["ink_light"],
+            border=1, border_color=theme["ink_light"], align="left", valign="vcenter",
         ),
-        "cell": workbook.add_format({"border": 1, "border_color": RULE, "valign": "vcenter"}),
-        "cell_num": workbook.add_format(
-            {"border": 1, "border_color": RULE, "align": "center", "valign": "vcenter"}
+        "cell": fmt(border=1, border_color=theme["rule"], valign="vcenter"),
+        "cell_num": fmt(
+            border=1, border_color=theme["rule"], align="center", valign="vcenter",
         ),
-        "cell_pct": workbook.add_format(
-            {"border": 1, "border_color": RULE, "num_format": "0.0%", "align": "center", "valign": "vcenter"}
+        "cell_pct": fmt(
+            border=1, border_color=theme["rule"], num_format="0.0%",
+            align="center", valign="vcenter",
         ),
-        "total": workbook.add_format(
-            {"bold": True, "border": 1, "border_color": RULE, "bg_color": PAPER, "valign": "vcenter"}
+        "total": fmt(
+            bold=True, border=1, border_color=theme["rule"],
+            bg_color=theme["paper"], valign="vcenter",
         ),
-        "total_num": workbook.add_format(
-            {"bold": True, "border": 1, "border_color": RULE, "bg_color": PAPER,
-             "align": "center", "valign": "vcenter"}
+        "total_num": fmt(
+            bold=True, border=1, border_color=theme["rule"], bg_color=theme["paper"],
+            align="center", valign="vcenter",
         ),
-        "doc_title": workbook.add_format({"bold": True, "font_size": 16, "font_color": INK}),
-        "doc_head": workbook.add_format({"bold": True, "font_size": 11, "font_color": ACCENT}),
-        "doc_body": workbook.add_format({"text_wrap": True, "valign": "top"}),
+        "doc_title": fmt(
+            bold=True, font_size=16, font_color=theme["body_text"] or theme["ink"],
+        ),
+        "doc_head": fmt(bold=True, font_size=11, font_color=theme["accent"]),
+        "doc_body": fmt(text_wrap=True, valign="top"),
         # Controls sheet formats. The "editable" ones below carry
         # locked=False purely as self-documentation of which columns are
         # meant for a human to fill in -- there's no sheet protection to
         # enforce it (see _build_controls_sheet).
-        "wrap": workbook.add_format({"text_wrap": True, "valign": "top"}),
-        "centered": workbook.add_format({"align": "center", "valign": "top"}),
-        "editable": workbook.add_format({"locked": False, "valign": "top"}),
-        "editable_wrap": workbook.add_format({"locked": False, "text_wrap": True, "valign": "top"}),
-        "editable_date": workbook.add_format(
-            {"locked": False, "valign": "top", "num_format": "dd-mmm-yyyy", "align": "center"}
+        "wrap": fmt(text_wrap=True, valign="top"),
+        "centered": fmt(align="center", valign="top"),
+        "editable": fmt(locked=False, valign="top"),
+        "editable_wrap": fmt(locked=False, text_wrap=True, valign="top"),
+        "editable_date": fmt(
+            locked=False, valign="top", num_format="dd-mmm-yyyy", align="center",
         ),
+        # Fills the sheet past the last data column so a dark workbook
+        # doesn't stop in a hard edge mid-screen. None on a light theme:
+        # creating an empty format there would add an entry to styles.xml
+        # and change the light workbook for no visible reason.
+        "filler": fmt() if base else None,
     }
 
 
-def _build_instructions_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int) -> None:
+# How far past the last data column to carry a dark theme's sheet fill.
+# Excel has no "sheet background color": cells outside the filled range are
+# painted by whatever theme Excel itself is running. Filling a margin stops
+# the sheet ending in a hard vertical edge on a typical screen. There is no
+# equivalent trick for the rows below the data -- see the README.
+MARGIN_LAST_COL = 40
+
+
+def _fill_margin(ws, fmt: dict, first_col: int) -> None:
+    """Carry the theme's body fill across the empty columns to the right."""
+    if fmt["filler"] is None:  # light theme: leave Excel's own canvas alone
+        return
+    ws.set_column(first_col, MARGIN_LAST_COL, None, fmt["filler"])
+
+
+def _build_instructions_sheet(
+    workbook: xlsxwriter.Workbook, fmt: dict, theme: dict, total: int
+) -> None:
     """First sheet: plain-text onboarding, no formulas or external data."""
     ws = workbook.add_worksheet("Instructions")
-    ws.set_tab_color(ACCENT)
-    ws.set_column(0, 0, 105)
+    ws.set_tab_color(theme["accent"])
+    ws.set_column(0, 0, 105, fmt["filler"])
+    _fill_margin(ws, fmt, 1)
     ws.hide_gridlines(2)
 
     # (format key, text). A blank text is a spacer row.
@@ -391,10 +522,17 @@ def _build_instructions_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: i
         ws.write_string(row, 0, text, fmt[style])
 
 
-def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: list[dict], demo: bool) -> None:
+def _build_controls_sheet(
+    workbook: xlsxwriter.Workbook, fmt: dict, theme: dict, controls: list[dict], demo: bool
+) -> None:
     """Main sheet: one row per control -- every CSV field, then the audit columns."""
     ws = workbook.add_worksheet("Controls")
-    ws.set_tab_color(INK_LIGHT)
+    ws.set_tab_color(theme["ink_light"])
+    if theme["body_bg"] is not None:
+        # Excel draws gridlines over a cell fill, so on a dark sheet they
+        # read as scratches across the table. The table's own borders
+        # provide the structure instead.
+        ws.hide_gridlines(2)
 
     hidden_by_index = {col_index(h): hidden for h, _, _, hidden in CONTROL_COLUMNS}
     for idx, width in enumerate(COLUMN_WIDTHS):
@@ -410,7 +548,8 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
         elif idx == LEVEL_COL:
             ws.set_column(idx, idx, width, fmt["centered"], options)
         else:
-            ws.set_column(idx, idx, width, None, options)
+            ws.set_column(idx, idx, width, fmt["filler"], options)
+    _fill_margin(ws, fmt, len(COLUMN_WIDTHS))
 
     for r, c in enumerate(controls, start=1):  # row 0 is the table header
         for header, csv_column, _, _ in CONTROL_COLUMNS:
@@ -445,8 +584,8 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
         0, 0, last_row, len(CONTROLS_HEADERS) - 1,
         {
             "name": "SPVS_Controls",
-            "style": "Table Style Medium 2",
-            "banded_rows": True,
+            "style": theme["table_style"],
+            "banded_rows": theme["banded_rows"],
             "columns": [{"header": header} for header in CONTROLS_HEADERS],
         },
     )
@@ -487,11 +626,25 @@ def _build_controls_sheet(workbook: xlsxwriter.Workbook, fmt: dict, controls: li
     # One conditional-formatting rule per status value, so the Status cell
     # itself is color-coded -- not the whole row, to keep the long
     # Description/Notes text readable.
-    for value, (bg, fg) in STATUS_COLORS.items():
+    for value, (bg, fg) in theme["status"].items():
         status_fmt = workbook.add_format({"bg_color": bg, "font_color": fg})
         ws.conditional_format(
             1, STATUS_COL, last_row, STATUS_COL,
             {"type": "cell", "criteria": "equal to", "value": f'"{value}"', "format": status_fmt},
+        )
+
+    # Row banding, when the theme supplies its own. Excel's built-in table
+    # styles are all light and their banding paints over the sheet fill, so
+    # a dark theme switches banded_rows off above and redoes it here in the
+    # token palette. Added *after* the status rules on purpose: XlsxWriter
+    # assigns conditional-format priority in call order and the lowest
+    # number wins, so the Status column keeps its status color rather than
+    # the band.
+    if theme["band"] is not None:
+        band_fmt = workbook.add_format({"bg_color": theme["band"]})
+        ws.conditional_format(
+            1, 0, last_row, len(CONTROLS_HEADERS) - 1,
+            {"type": "formula", "criteria": "=MOD(ROW(),2)=0", "format": band_fmt},
         )
 
     # Header row plus Req ID / Requirement Name stay visible when scrolling
@@ -528,7 +681,40 @@ def _status_formula(status: str, total: int) -> str:
     return f'=COUNTIF({col_range("Status", total)},"{status}")'
 
 
-def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int) -> None:
+def _chart_font(size: int, theme: dict) -> dict:
+    """Chart text sizing, plus a color only when the theme needs one.
+
+    Omitting "color" on a light theme matters: adding it would change the
+    emitted XML for a workbook whose appearance is meant to be untouched.
+    """
+    font = {"size": size}
+    if theme["body_text"] is not None:
+        font["color"] = theme["body_text"]
+    return font
+
+
+def _chart_title(text: str, theme: dict) -> dict:
+    return {"name": text, "name_font": {"size": 11, "color": theme["body_text"] or theme["ink"]}}
+
+
+def _theme_chart(chart, theme: dict) -> None:
+    """Fill and font a chart so it doesn't render as a white box on a dark sheet.
+
+    A chart is its own drawing, not cells, so the sheet fill does not
+    reach it: without this a dark workbook shows three white rectangles.
+    On a light theme chart_bg is None and only the existing borderless
+    chart area is applied, so the output is unchanged.
+    """
+    if theme["chart_bg"] is None:
+        chart.set_chartarea({"border": {"none": True}})
+        return
+    chart.set_chartarea({"border": {"none": True}, "fill": {"color": theme["chart_bg"]}})
+    chart.set_plotarea({"fill": {"color": theme["chart_bg"]}})
+
+
+def _build_dashboard_sheet(
+    workbook: xlsxwriter.Workbook, fmt: dict, theme: dict, total: int
+) -> None:
     """Live COUNTIF/COUNTIFS rollups plus charts reading from them.
 
     These are real formulas, not values computed by this script --
@@ -538,12 +724,13 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
     follow automatically.
     """
     ws = workbook.add_worksheet("Dashboard")
-    ws.set_tab_color(ACCENT)
+    ws.set_tab_color(theme["accent"])
     ws.hide_gridlines(2)
-    ws.set_column(0, 0, 30)
-    ws.set_column(1, 3, 15)
-    ws.set_column(4, 4, 3)
-    ws.set_column(5, 12, 11)
+    ws.set_column(0, 0, 30, fmt["filler"])
+    ws.set_column(1, 3, 15, fmt["filler"])
+    ws.set_column(4, 4, 3, fmt["filler"])
+    ws.set_column(5, 12, 11, fmt["filler"])
+    _fill_margin(ws, fmt, 13)
 
     # --- title band ---
     ws.merge_range(0, 0, 1, 12, "SPVS 2.0 Audit Dashboard", fmt["title"])
@@ -600,14 +787,14 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
             "values": ["Dashboard", status_start, 1, status_end, 1],
             # Explicit per-point colors so a status reads the same here as
             # it does in the Controls sheet's conditional formatting.
-            "points": [{"fill": {"color": STATUS_COLORS[s][0]}} for s in STATUS_VALUES],
+            "points": [{"fill": {"color": theme["status"][s][0]}} for s in STATUS_VALUES],
         }
     )
-    donut.set_title({"name": "Status mix", "name_font": {"size": 11, "color": INK}})
+    donut.set_title(_chart_title("Status mix", theme))
     donut.set_hole_size(55)
-    donut.set_legend({"position": "right", "font": {"size": 9}})
+    donut.set_legend({"position": "right", "font": _chart_font(9, theme)})
     donut.set_size({"width": 400, "height": 240})
-    donut.set_chartarea({"border": {"none": True}})
+    _theme_chart(donut, theme)
     ws.insert_chart(CHART_ROWS["status"], CHART_COL, donut)
 
     # --- By Stage ---
@@ -639,7 +826,7 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
             "name": "Total",
             "categories": ["Dashboard", stage_start, 0, stage_end, 0],
             "values": ["Dashboard", stage_start, 1, stage_end, 1],
-            "fill": {"color": RULE},
+            "fill": {"color": theme["rule"]},
         }
     )
     stage_chart.add_series(
@@ -647,16 +834,23 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
             "name": "Implemented",
             "categories": ["Dashboard", stage_start, 0, stage_end, 0],
             "values": ["Dashboard", stage_start, 2, stage_end, 2],
-            "fill": {"color": ACCENT},
+            "fill": {"color": theme["accent"]},
         }
     )
-    stage_chart.set_title({"name": "Coverage by pipeline stage", "name_font": {"size": 11, "color": INK}})
-    stage_chart.set_legend({"position": "bottom", "font": {"size": 9}})
-    stage_chart.set_y_axis({"major_gridlines": {"visible": True, "line": {"color": RULE}}})
-    stage_chart.set_x_axis({"num_font": {"size": 8}})
-    stage_chart.set_y_axis({"num_font": {"size": 9}})
+    stage_chart.set_title(_chart_title("Coverage by pipeline stage", theme))
+    stage_chart.set_legend({"position": "bottom", "font": _chart_font(9, theme)})
+    stage_chart.set_x_axis({"num_font": _chart_font(8, theme)})
+    # One call, not two: set_y_axis replaces the axis options rather than
+    # merging them, so the earlier major_gridlines setting used to be
+    # silently discarded by a second call setting num_font.
+    stage_chart.set_y_axis(
+        {
+            "num_font": _chart_font(9, theme),
+            "major_gridlines": {"visible": True, "line": {"color": theme["rule"]}},
+        }
+    )
     stage_chart.set_size({"width": 400, "height": 250})
-    stage_chart.set_chartarea({"border": {"none": True}})
+    _theme_chart(stage_chart, theme)
     ws.insert_chart(CHART_ROWS["stage"], CHART_COL, stage_chart)
 
     # --- By Maturity Level ---
@@ -683,12 +877,12 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
     # page, where the charts may land on a different sheet of paper.
     ws.conditional_format(
         level_start, 3, level_end, 3,
-        {"type": "data_bar", "bar_color": ACCENT, "min_type": "num", "min_value": 0,
+        {"type": "data_bar", "bar_color": theme["accent"], "min_type": "num", "min_value": 0,
          "max_type": "num", "max_value": 1},
     )
     ws.conditional_format(
         stage_start, 3, stage_end, 3,
-        {"type": "data_bar", "bar_color": ACCENT, "min_type": "num", "min_value": 0,
+        {"type": "data_bar", "bar_color": theme["accent"], "min_type": "num", "min_value": 0,
          "max_type": "num", "max_value": 1},
     )
 
@@ -698,7 +892,7 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
             "name": "Implemented",
             "categories": ["Dashboard", level_start, 0, level_end, 0],
             "values": ["Dashboard", level_start, 2, level_end, 2],
-            "fill": {"color": ACCENT},
+            "fill": {"color": theme["accent"]},
         }
     )
     level_chart.add_series(
@@ -706,15 +900,15 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
             "name": "Total",
             "categories": ["Dashboard", level_start, 0, level_end, 0],
             "values": ["Dashboard", level_start, 1, level_end, 1],
-            "fill": {"color": RULE},
+            "fill": {"color": theme["rule"]},
         }
     )
-    level_chart.set_title({"name": "Coverage by maturity level", "name_font": {"size": 11, "color": INK}})
-    level_chart.set_legend({"position": "bottom", "font": {"size": 9}})
-    level_chart.set_x_axis({"num_font": {"size": 8}})
-    level_chart.set_y_axis({"num_font": {"size": 9}})
+    level_chart.set_title(_chart_title("Coverage by maturity level", theme))
+    level_chart.set_legend({"position": "bottom", "font": _chart_font(9, theme)})
+    level_chart.set_x_axis({"num_font": _chart_font(8, theme)})
+    level_chart.set_y_axis({"num_font": _chart_font(9, theme)})
     level_chart.set_size({"width": 400, "height": 210})
-    level_chart.set_chartarea({"border": {"none": True}})
+    _theme_chart(level_chart, theme)
     ws.insert_chart(CHART_ROWS["level"], CHART_COL, level_chart)
 
     ws.set_landscape()
@@ -723,8 +917,22 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
     ws.set_margins(0.4, 0.4, 0.5, 0.5)
 
 
-def build(output_path: Path, demo: bool = False) -> int:
-    """Write the workbook. Returns the control count."""
+def build(output_path: Path, demo: bool = False, theme: str = DEFAULT_THEME) -> int:
+    """Write one workbook in one theme. Returns the control count.
+
+    Deliberately one file per call: the tests build to their own temp
+    paths, so writing both themes here would make a single build
+    unpredictable. main() does the looping.
+    """
+    try:
+        palette = THEMES[theme]
+    except KeyError:
+        # Loudly, rather than falling back to light: a typo'd theme that
+        # silently produced the default would ship the wrong workbook.
+        raise ValueError(
+            f"unknown theme {theme!r}; expected one of {', '.join(sorted(THEMES))}"
+        ) from None
+
     controls = _load_controls()
     total = len(controls)
 
@@ -743,12 +951,18 @@ def build(output_path: Path, demo: bool = False) -> int:
         }
     )
 
-    fmt = _build_formats(workbook)
-    _build_instructions_sheet(workbook, fmt, total)
-    _build_controls_sheet(workbook, fmt, controls, demo)
-    _build_dashboard_sheet(workbook, fmt, total)
+    fmt = _build_formats(workbook, palette)
+    _build_instructions_sheet(workbook, fmt, palette, total)
+    _build_controls_sheet(workbook, fmt, palette, controls, demo)
+    _build_dashboard_sheet(workbook, fmt, palette, total)
     workbook.close()  # XlsxWriter only writes the file on close()
     return total
+
+
+def output_path(theme: str, demo: bool = False) -> Path:
+    """Where a given theme's workbook belongs, at the tool root."""
+    suffix = "_demo" if demo else ""
+    return TOOL_ROOT / f"SPVS_2.0_Audit_Workbook_{theme.capitalize()}{suffix}.xlsx"
 
 
 def main() -> None:
@@ -758,11 +972,21 @@ def main() -> None:
         action="store_true",
         help="Write a throwaway copy pre-filled with a sample audit, for screenshots. Not committed.",
     )
+    parser.add_argument(
+        "--theme",
+        choices=sorted(THEMES),
+        help="Build only this theme. Default: every theme, so the committed workbooks stay in step.",
+    )
     args = parser.parse_args()
 
-    output = DEMO_XLSX if args.demo else OUTPUT_XLSX
-    total = build(output, demo=args.demo)
-    print(f"Wrote {output} with {total} controls{' (demo data)' if args.demo else ''}")
+    # Both themes by default. The two files are the same workbook in
+    # different colors, so building one without the other is how they
+    # drift apart.
+    themes = [args.theme] if args.theme else sorted(THEMES)
+    for theme in themes:
+        out = output_path(theme, demo=args.demo)
+        total = build(out, demo=args.demo, theme=theme)
+        print(f"Wrote {out} with {total} controls{' (demo data)' if args.demo else ''}")
 
 
 if __name__ == "__main__":
