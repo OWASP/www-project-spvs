@@ -40,9 +40,10 @@ jobs:
       - name: Run pip-audit over every toolkit requirements file
         run: |
           set -euo pipefail
-          # Not pinned: a vulnerability scanner should run with current
-          # advisory data, unlike a production dependency.
-          pip install --quiet pip-audit
+          # Pinned like every other toolkit dependency (V2.6.3). pip-audit
+          # fetches advisory data at run time, so a pinned scanner still
+          # checks against current advisories.
+          pip install --quiet pip-audit==2.10.1
           status=0
           for req in $(find toolkit -name 'requirements*.txt' | sort); do
             echo "::group::pip-audit $req"
