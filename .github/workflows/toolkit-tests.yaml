@@ -57,14 +57,26 @@ jobs:
         # generate_workbook.py that was never re-run fails the build instead
         # of shipping a workbook that disagrees with the script that made it.
         #
-        # This relies on the build being byte-reproducible: XlsxWriter writes
-        # fixed 1980 zip entry timestamps, and generate_workbook.py pins the
-        # document creation date (see WORKBOOK_CREATED) because that would
-        # otherwise be the current time.
+        # Compares the contents of the .xlsx (a zip of XML), not its bytes.
+        # Two machines with different zlib builds -- stock zlib here,
+        # zlib-ng on Fedora, for instance -- compress identical input to
+        # different bytes, so a byte comparison would fail for everyone whose
+        # compressor doesn't match the runner's. The XML inside is what
+        # "matches cell for cell" means anyway.
+        #
+        # Content comparison still needs a stable document creation date,
+        # which docProps/core.xml carries and generate_workbook.py pins; see
+        # WORKBOOK_CREATED.
         run: |
           set -euo pipefail
+          tmp="$(mktemp -d)"
+          unzip -oq SPVS_2.0_Audit_Workbook.xlsx -d "$tmp/committed"
           python src/generate_workbook.py
-          if ! git diff --exit-code -- SPVS_2.0_Audit_Workbook.xlsx; then
+          unzip -oq SPVS_2.0_Audit_Workbook.xlsx -d "$tmp/rebuilt"
+          # -q: these XML parts are single enormous lines, so a full diff is
+          # unreadable. Naming the part that differs is the actionable bit.
+          if ! diff -rq "$tmp/committed" "$tmp/rebuilt"; then
             echo "::error file=toolkit/spvs-xlsx-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx::The committed workbook does not match the output of src/generate_workbook.py. Run 'python src/generate_workbook.py' from the tool root and commit the result."
             exit 1
           fi
+          echo "Committed workbook matches the generator."
