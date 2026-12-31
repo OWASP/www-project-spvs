@@ -45,9 +45,9 @@
     { key: "implemented", label: "Implemented" },
     { key: "not_applicable", label: "Not Applicable" }
   ];
-  var STATUS_LABELS = {};
-  var STATUS_ORDER_INDEX = {};
-  var VALID_STATUSES = {};
+  var STATUS_LABELS = Object.create(null);
+  var STATUS_ORDER_INDEX = Object.create(null);
+  var VALID_STATUSES = Object.create(null);
   STATUS_LIST.forEach(function (s, i) {
     STATUS_LABELS[s.key] = s.label;
     STATUS_ORDER_INDEX[s.key] = i;
