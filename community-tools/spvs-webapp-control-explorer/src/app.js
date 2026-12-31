@@ -1749,11 +1749,18 @@
         if (!mapped) return;
         var existing = getAudit(result.req_id);
         var evidence = typeof result.evidence === "string" ? result.evidence : "";
-        audits[result.req_id] = Object.assign({}, existing, {
-          status: mapped,
-          notes: evidence ? "[spvs-check] " + evidence : existing.notes,
-          lastReviewed: typeof result.checked_at === "string" ? result.checked_at : new Date().toISOString()
-        });
+        // skipped and error mean nothing was checked: keep the status and
+        // review date on record, and only note why.
+        var unchecked = result.status === "skipped" || result.status === "error";
+        var line = evidence ? "[spvs-check] " + evidence : "";
+        var notes = existing.notes;
+        if (line && notes.indexOf(line) === -1) notes = notes ? notes + "\n" + line : line;
+        var reviewed = typeof result.checked_at === "string" ? result.checked_at : new Date().toISOString();
+        audits[result.req_id] = normalizeAuditRecord(Object.assign({}, existing, {
+          status: unchecked ? existing.status : mapped,
+          notes: notes,
+          lastReviewed: unchecked ? existing.lastReviewed : reviewed
+        }));
         imported++;
       });
       if (!imported) throw new Error("a CLI report with no usable results");
