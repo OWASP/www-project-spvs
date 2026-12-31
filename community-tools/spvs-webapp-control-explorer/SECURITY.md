@@ -8,7 +8,7 @@ The main trust boundaries are: the DOM rendering free-form text the user typed (
 
 ## Dependencies
 
-Repo license: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), per the root `LICENSE.md`, which covers the entire project's content (code and docs). No file in this tool carries a separate or conflicting license.
+Repo license: tool code in `toolkit/` is Apache-2.0 (see `toolkit/LICENSE`); documentation and the control data stay CC BY-SA 4.0, per the root `LICENSE.md`. No file in this tool carries a separate or conflicting license.
 
 This tool ships with zero third-party dependencies, direct or transitive. There is no `package.json`, no lockfile, no CDN-loaded script or stylesheet, and no vendored third-party code. The page's own Content-Security-Policy (`script-src 'self'; style-src 'self'`) enforces this at the browser level, so a future edit that adds a CDN dependency by mistake fails visibly instead of silently working.
 
