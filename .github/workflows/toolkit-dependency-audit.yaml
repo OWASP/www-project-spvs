@@ -9,6 +9,10 @@ on:
     branches: [main]
     paths:
       - 'toolkit/**/requirements*.txt'
+  # Weekly, so an advisory published against an already-pinned version is
+  # caught without anyone editing a requirements file.
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
