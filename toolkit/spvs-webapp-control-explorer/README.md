@@ -25,7 +25,7 @@ install, no build, no server.
 > between machines. If you'd rather have a stable origin, serve the folder
 > instead of opening it directly:
 > ```bash
-> cd community-tools/spvs-webapp-control-explorer
+> cd toolkit/spvs-webapp-control-explorer
 > python3 -m http.server 8000
 > # then open http://localhost:8000/spvs-control-explorer.html
 > ```
@@ -218,7 +218,7 @@ never touches your saved `localStorage` data or any exported JSON — those
 live entirely separately from this file):
 
 ```bash
-cd community-tools/spvs-webapp-control-explorer
+cd toolkit/spvs-webapp-control-explorer
 python3 src/generate_data_js.py
 ```
 

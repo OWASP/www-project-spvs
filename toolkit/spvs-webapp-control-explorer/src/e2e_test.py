@@ -514,6 +514,49 @@ with sync_playwright() as p:
           "NaN" not in page.inner_text("#dashboard-view"))
     page.click('.view-tab[data-view="controls"]')
 
+    print("\n== status value prototype guard ==")
+    # STATUS_LABELS/STATUS_ORDER_INDEX/VALID_STATUSES used to be plain {},
+    # so a status *value* (not a key, the __proto__-as-key case above) of
+    # "constructor", "toString" or "__proto__" read as truthy through the
+    # inherited Object.prototype member of the same name. normalizeAuditRecord()
+    # accepted each as a valid status, and computeStatusCounts() then
+    # incremented a same-named property on its own plain counts object
+    # instead of a real bucket -- the three controls vanished from every
+    # dashboard total (291 controls, but Not Started only counted 288) while
+    # still showing some status in the table. They must now be rejected and
+    # fall back to the safe not_started default, same as any other
+    # unrecognized status string.
+    page.evaluate("() => localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#controls-tbody tr")
+    status_pollution = {
+        "schema_version": "1.0",
+        "audits": {
+            "V1.1.1": {"status": "constructor"},
+            "V1.1.2": {"status": "toString"},
+            "V1.1.3": {"status": "__proto__"},
+            "V1.1.4": {"status": "implemented"},
+        },
+    }
+    status_path = pathlib.Path("/tmp/status-pollution-import.json")
+    status_path.write_text(json.dumps(status_pollution))
+    page.set_input_files("#import-file", str(status_path))
+    page.wait_for_timeout(400)
+    raw_stored = page.evaluate("() => localStorage.getItem('spvs_audit_v1')")
+    stored = json.loads(raw_stored)
+    for hostile_reqid in ("V1.1.1", "V1.1.2", "V1.1.3"):
+        check("hostile status value \"%s\" falls back to not_started" % stored[hostile_reqid]["status"],
+              stored[hostile_reqid]["status"] == "not_started", stored[hostile_reqid])
+    check("the legitimate control in the same import still applied",
+          stored["V1.1.4"]["status"] == "implemented", stored.get("V1.1.4"))
+    page.click('.view-tab[data-view="dashboard"]')
+    page.wait_for_timeout(200)
+    dashboard_text = page.inner_text("#dashboard-view")
+    check("dashboard stays numeric after hostile status values", "NaN" not in dashboard_text)
+    check("no control vanishes from the dashboard total",
+          "Not Started: 288" not in dashboard_text, dashboard_text)
+    page.click('.view-tab[data-view="controls"]')
+
     print("\n== import diff preview ==")
     # hasExistingWork() must be true for the diff dialog to show at all --
     # start from a clean slate so V1.1.2's "unchanged" expectation below
@@ -755,6 +798,25 @@ with sync_playwright() as p:
         page.click('[data-export="json"]')
     payload = json.loads(pathlib.Path(dl.value.path()).read_text())
     check("JSON export schema", payload["schema_version"] == "1.0" and len(payload["audits"]) == 291)
+
+    print("\n== malformed URL hash ==")
+    # A malformed percent-encoding in the hash (e.g. a lone "%") used to
+    # throw URIError out of decodeURIComponent() inside init(), stopping
+    # the page before anything rendered at all. Navigating from a prior
+    # hash to "#%" on the same document is only a hashchange, not a fresh
+    # load, so init() wouldn't run again -- go via about:blank first to
+    # force a real navigation and actually exercise init()'s own hash
+    # read. Last section: it leaves the page in a state (navigated away
+    # and back) later sections don't expect.
+    page.goto("about:blank")
+    page.goto(URL + "#%")
+    page.wait_for_selector("#controls-tbody tr", timeout=5000)
+    check("a malformed hash does not stop the page from rendering on load",
+          page.locator("#controls-tbody tr[data-req-id]").count() == 291)
+    page.evaluate("() => { window.location.hash = '%'; }")
+    page.wait_for_timeout(300)
+    check("a malformed hash via hashchange does not throw either",
+          page.locator("#controls-tbody tr[data-req-id]").count() == 291)
 
     print("\n== console ==")
     real = [e for e in console_errors if "favicon" not in e.lower()]

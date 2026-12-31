@@ -60,6 +60,6 @@ Accepted risks and unfixed items
 Maintenance
 
 - Re-run the test baseline from the tool root: `pip install -r requirements-dev.txt && playwright install chromium`, then `python3 src/e2e_test.py`. It must print `ALL PASSED`.
-- Secrets: `detect-secrets scan community-tools/spvs-webapp-control-explorer` and, for history, a git-history secrets scanner such as `trufflehog filesystem <path>` or `gitleaks detect`.
+- Secrets: `detect-secrets scan toolkit/spvs-webapp-control-explorer` and, for history, a git-history secrets scanner such as `trufflehog filesystem <path>` or `gitleaks detect`.
 - SAST: re-read `src/app.js` against the three invariants documented at the top of that file (textContent only, CSSOM-only styling, untrusted-until-validated import/storage data) whenever those code paths change, and re-run an automated SAST tool (semgrep, eslint-plugin-security, or similar) if one is available in the execution environment.
 - Dependencies: this tool has none to re-check. If a CDN script, stylesheet, or `package.json` dependency is ever added, re-run the full Phase 2 SCA process from the task's review checklist against it before merging.
