@@ -12,7 +12,7 @@ Repo license: tool code in `toolkit/` is Apache-2.0 (see `toolkit/LICENSE`); doc
 
 This tool ships with zero third-party dependencies, direct or transitive. There is no `package.json`, no lockfile, no CDN-loaded script or stylesheet, and no vendored third-party code. The page's own Content-Security-Policy (`script-src 'self'; style-src 'self'`) enforces this at the browser level, so a future edit that adds a CDN dependency by mistake fails visibly instead of silently working.
 
-Data collected 2026-12-09. Support criteria used: at least one commit in the last 3 months, at least one published release in the last 3 months, and a license compatible with CC BY-SA 4.0.
+Data collected 2026-12-09. Support criteria used, per `toolkit/DEVELOPMENT.md`: a release in the last 24 months or maintainer activity in the last 12, no known unpatched vulnerability in the pinned version, and a license compatible with Apache-2.0.
 
 | Name | Version in use | Release date | License (SPDX) | Compatible with repo license | Notes |
 |---|---|---|---|---|---|
