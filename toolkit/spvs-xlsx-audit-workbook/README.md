@@ -63,13 +63,13 @@ progress over a quarter.
 
 ### If you also use the other tools here
 
-The [`spvs-cli-level1-checker`](../spvs-cli-level1-checker/) automates 26 of
-the 85 Level 1 controls against a live GitHub repo. Running it first means
-you arrive at this workbook already knowing a quarter of the Level 1
-answers, with evidence strings you can paste into column Q. The
-[`spvs-webapp-control-explorer`](../spvs-webapp-control-explorer/) covers the same
-ground as this workbook in a browser, with search and tagging; pick the
-one that matches how your team already works rather than running both.
+`spvs-cli-level1-checker` automates 26 of the 85 Level 1 controls against a
+live GitHub repo. Running it first means you arrive at this workbook already
+knowing a quarter of the Level 1 answers, with evidence strings you can paste
+into column Q. `spvs-webapp-control-explorer` covers the same ground as this
+workbook in a browser, with search and tagging; pick the one that matches how
+your team already works rather than running both. Both land in `toolkit/`
+in their own pull requests.
 
 ## Sheets
 
