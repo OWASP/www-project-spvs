@@ -28,9 +28,10 @@ originally flagged was resolved by that split landing in #46.
 XlsxWriter's BSD-2-Clause license is permissive and compatible with
 Apache-2.0.
 
-Data collected 2026-12-09. Support criteria: at least one commit in the
-last 3 months, at least one published release in the last 3 months, and a
-license compatible with the repo's outbound license.
+Data collected 2026-12-09. Support criteria, per `toolkit/DEVELOPMENT.md`:
+a release in the last 24 months or maintainer activity in the last 12, no
+known unpatched vulnerability in the pinned version, and a license
+compatible with the repo's outbound license.
 
 | Name | Version in use | Release date | License (SPDX) | Compatible | Notes |
 |---|---|---|---|---|---|
