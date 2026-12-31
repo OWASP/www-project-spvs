@@ -2034,7 +2034,13 @@
     // such a link silently does nothing. writeStateToUrl() uses
     // replaceState, which does not fire hashchange, so there is no loop.
     window.addEventListener("hashchange", function () {
-      openControl(decodeURIComponent(window.location.hash.replace(/^#/, "")));
+      var hashReqId;
+      try {
+        hashReqId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+      } catch (e) {
+        return;
+      }
+      openControl(hashReqId);
     });
 
     // Reflect any filter/search state that came in through the URL.
