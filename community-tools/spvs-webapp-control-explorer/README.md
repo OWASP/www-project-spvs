@@ -74,10 +74,11 @@ sourced. The import recognizes a CLI report by its shape, so it's the same
 | `pass` | Implemented |
 | `fail` | Not Started |
 | `needs_review` | In Progress |
-| `skipped` | Not Started (the CLI couldn't check it, not that it's out of scope) |
+| `skipped` | no change (the CLI couldn't check it; an untouched control stays Not Started) |
 
-Re-importing after a later CLI run refreshes those controls and leaves
-everything you filled in by hand alone.
+Re-importing after a later CLI run updates the status of every control the CLI
+checked, including ones you set by hand. `skipped` and `error` results leave
+status alone, and CLI evidence is added to your notes without replacing them.
 
 ## Features
 
