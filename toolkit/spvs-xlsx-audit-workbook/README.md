@@ -106,12 +106,10 @@ app, so update that column by hand when you change a control's Status.
 
 ### A note on the generated columns
 
-A-N aren't sheet-protected. An earlier version locked them as a guard rail
-against stray pastes, but Excel cannot sort a range containing locked
-cells while a sheet is protected — even with "Sort" explicitly allowed —
-which silently broke the sortable table this README promises. Treat A-N
-as generated rather than enforced: hand-edits to them are lost the next
-time someone runs `generate_workbook.py`.
+Columns A-N are generated and are not sheet-protected, because Excel
+cannot sort a range containing locked cells while a sheet is protected,
+even with "Sort" allowed. Hand-edits to A-N are lost the next time someone
+runs `generate_workbook.py`.
 
 ## Files
 
