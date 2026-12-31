@@ -548,7 +548,10 @@ def _build_dashboard_sheet(workbook: xlsxwriter.Workbook, fmt: dict, total: int)
 
     # --- KPI band ---
     # Four cards, each a merged value cell over a merged label cell.
-    assessed = f'=COUNTA({col_range("Status", total)})'
+    assessed = (
+        f'=COUNTA({col_range("Status", total)})'
+        f'-COUNTIF({col_range("Status", total)},"Not Started")'
+    )
     implemented = _status_formula("Implemented", total)
     kpis = [
         (0, 2, implemented, "CONTROLS IMPLEMENTED", "kpi_value"),
