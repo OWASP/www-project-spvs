@@ -152,6 +152,107 @@ class BuildTests(unittest.TestCase):
         return d
 
 
+class ThemeTests(unittest.TestCase):
+    """The two workbooks must differ only in color, never in content."""
+
+    def test_light_palette_snapshot(self):
+        """Regression guard on a deliberate decision: the light workbook was
+        reviewed and approved, and adding a dark theme was not allowed to
+        restyle it. If these values change, the light workbook changed.
+        """
+        light = gw.THEMES["light"]
+        self.assertEqual(light["ink"], "#0F1D30")
+        self.assertEqual(light["ink_light"], "#1C3252")
+        self.assertEqual(light["accent"], "#1E88A8")
+        self.assertEqual(light["paper"], "#F4F7FA")
+        self.assertEqual(light["rule"], "#C9D4E0")
+        self.assertEqual(light["muted"], "#5A6B7F")
+        self.assertEqual(light["table_style"], "Table Style Medium 2")
+        self.assertTrue(light["banded_rows"])
+        # None, not a color: the light workbook sits on Excel's own canvas.
+        for key in ("body_bg", "body_text", "band", "chart_bg"):
+            self.assertIsNone(light[key], f"light {key} should stay unset")
+
+    def test_unknown_theme_raises(self):
+        """Silently falling back to light would ship the wrong workbook."""
+        out = Path(self._tmp_dir()) / "nope.xlsx"
+        with self.assertRaises(ValueError):
+            gw.build(out, theme="solarized")
+
+    def test_themes_differ_in_style_but_not_content(self):
+        tmp = Path(self._tmp_dir())
+        light, dark = tmp / "light.xlsx", tmp / "dark.xlsx"
+        gw.build(light, theme="light")
+        gw.build(dark, theme="dark")
+
+        def part(path: Path, name: str) -> bytes:
+            with zipfile.ZipFile(path) as zf:
+                return zf.read(name)
+
+        # Same strings in the same order: the dark workbook is the same
+        # standard, not a different or reordered one. This is what the
+        # visualizer reads when it imports a filled-in workbook.
+        self.assertEqual(
+            part(light, "xl/sharedStrings.xml"),
+            part(dark, "xl/sharedStrings.xml"),
+        )
+        self.assertNotEqual(part(light, "xl/styles.xml"), part(dark, "xl/styles.xml"))
+
+    def test_dark_controls_sheet_is_dark(self):
+        out = Path(self._tmp_dir()) / "dark.xlsx"
+        gw.build(out, theme="dark")
+
+        controls_xml = _sheet_xml(out, "sheet2.xml")
+        # Banding is a conditional format, because the built-in table
+        # styles are light and paint over the sheet fill.
+        self.assertIn("MOD(ROW(),2)=0", controls_xml)
+        # Gridlines off: they draw over a filled cell and read as damage.
+        self.assertIn('showGridLines="0"', controls_xml)
+
+        with zipfile.ZipFile(out) as zf:
+            table_xml = zf.read("xl/tables/table1.xml").decode("utf-8")
+        self.assertIn("TableStyleDark11", table_xml)
+        self.assertIn('showRowStripes="0"', table_xml)
+
+    def test_dark_status_colors_come_from_the_visualizer_tokens(self):
+        """These are tokens.css values, not choices made here. If one drifts,
+        the workbook and the browser tools stop agreeing on what a status
+        looks like.
+        """
+        dark = gw.THEMES["dark"]["status"]
+        self.assertEqual(dark["Implemented"][1], "#3ec971")               # --status-met
+        self.assertEqual(dark["In Progress"][1], "#e0a93d")              # --status-partial
+        self.assertEqual(dark["Not Started"][1], "#8f949e")              # --status-not-assessed
+        self.assertEqual(dark["Not Applicable"][1], "#a0a4ba")           # --status-not-applicable
+        self.assertEqual(dark["N/A - Compensating Control"][1], "#35c4b4")  # --status-compensating
+        # Every workbook status needs a color in every theme, or a build
+        # raises KeyError halfway through writing a file.
+        for name, palette in gw.THEMES.items():
+            self.assertEqual(
+                sorted(palette["status"]), sorted(gw.STATUS_VALUES),
+                f"{name} theme is missing a status color",
+            )
+
+    def test_output_paths_are_distinct_and_at_the_tool_root(self):
+        paths = {t: gw.output_path(t) for t in gw.THEMES}
+        self.assertEqual(len(set(paths.values())), len(paths))
+        for theme, path in paths.items():
+            self.assertEqual(path.parent.resolve(), TOOL_ROOT.resolve())
+            self.assertTrue(path.name.endswith(".xlsx"))
+            self.assertIn(theme.capitalize(), path.name)
+        # The demo copies must not collide with the committed workbooks.
+        for theme in gw.THEMES:
+            self.assertNotEqual(gw.output_path(theme), gw.output_path(theme, demo=True))
+            self.assertIn("_demo", gw.output_path(theme, demo=True).name)
+
+    def _tmp_dir(self) -> str:
+        import tempfile
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d, ignore_errors=True))
+        return d
+
+
 class CliTests(unittest.TestCase):
     def test_help_exits_zero_and_documents_demo_flag(self):
         result = subprocess.run(
@@ -162,6 +263,7 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0)
         self.assertIn("--demo", result.stdout)
+        self.assertIn("--theme", result.stdout)
 
 
 if __name__ == "__main__":

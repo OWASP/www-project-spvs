@@ -103,7 +103,7 @@ STATUS_VALUES = ["Not Started", "In Progress", "Implemented", "Not Applicable", 
 #   on_ink     text on the title band
 #   on_ink_dim secondary text on the title band
 #   ink_light  table header background
-#   accent     links, KPI percentages, data bars, tab colors
+#   accent     links, KPI percentages, chart series, tab colors
 #   paper      KPI card and total-row background
 #   rule       cell borders and chart gridlines
 #   muted      labels and secondary text
@@ -111,6 +111,8 @@ STATUS_VALUES = ["Not Started", "In Progress", "Implemented", "Not Applicable", 
 #   body_text  default text color; None leaves Excel's default
 #   band       alternating row fill; None means use the table style's own
 #   chart_bg   chart area fill; None leaves it white
+#   data_bar   % column data bars -- painted behind the cell's own text, so
+#              it has to stay dark enough for body_text to read over it
 THEMES = {
     "light": {
         "ink": "#0F1D30",
@@ -128,6 +130,8 @@ THEMES = {
         "body_text": None,
         "band": None,
         "chart_bg": None,
+        "data_bar": "#1E88A8",
+        "data_bar_solid": False,
         "table_style": "Table Style Medium 2",
         "banded_rows": True,
         # Background/foreground hex pair per status, used for the Controls
@@ -154,6 +158,14 @@ THEMES = {
         "body_text": "#edeff2",  # token --text
         "band": "#1a1d25",       # token --surface-2
         "chart_bg": "#13151b",   # token --surface
+        # Not --accent: a data bar is painted *behind* the cell's own text,
+        # and #edeff2 body text is unreadable over a bright blue. This is
+        # the darkest step of the same hue, token --level-3.
+        "data_bar": "#24406e",
+        # Solid, not the default gradient: a gradient data bar fades to
+        # white at its far end, which is precisely where the cell's light
+        # text sits, so the percentage disappears into it.
+        "data_bar_solid": True,
         # Excel's built-in table styles are all light, and their banding
         # paints over our fills. Dark 11 is the least opinionated of the
         # dark set; banding is switched off and redone as a conditional
@@ -422,6 +434,16 @@ def _build_formats(workbook: xlsxwriter.Workbook, theme: dict) -> dict:
         # creating an empty format there would add an entry to styles.xml
         # and change the light workbook for no visible reason.
         "filler": fmt() if base else None,
+        # The Controls table's header row. Only needed when the theme fills
+        # the sheet: that fill is explicit cell formatting, which outranks
+        # the table style, so without this the header loses the style's own
+        # background and stops reading as a header at all. On light the
+        # table style still supplies it, so this stays None.
+        "table_header": (
+            fmt(bold=True, font_color=theme["on_ink"], bg_color=theme["ink_light"],
+                valign="vcenter")
+            if base else None
+        ),
     }
 
 
@@ -580,13 +602,16 @@ def _build_controls_sheet(
 
     # An Excel table rather than a bare autofilter: banded rows, a styled
     # header, structured references, and filter buttons come as one thing.
+    # The key is omitted rather than passed as None when the theme doesn't
+    # need it, so the light table definition is exactly what it was.
+    header_fmt = {"header_format": fmt["table_header"]} if fmt["table_header"] else {}
     ws.add_table(
         0, 0, last_row, len(CONTROLS_HEADERS) - 1,
         {
             "name": "SPVS_Controls",
             "style": theme["table_style"],
             "banded_rows": theme["banded_rows"],
-            "columns": [{"header": header} for header in CONTROLS_HEADERS],
+            "columns": [{"header": header, **header_fmt} for header in CONTROLS_HEADERS],
         },
     )
 
@@ -877,13 +902,15 @@ def _build_dashboard_sheet(
     # page, where the charts may land on a different sheet of paper.
     ws.conditional_format(
         level_start, 3, level_end, 3,
-        {"type": "data_bar", "bar_color": theme["accent"], "min_type": "num", "min_value": 0,
-         "max_type": "num", "max_value": 1},
+        {"type": "data_bar", "bar_color": theme["data_bar"],
+         "bar_solid": theme["data_bar_solid"],
+         "min_type": "num", "min_value": 0, "max_type": "num", "max_value": 1},
     )
     ws.conditional_format(
         stage_start, 3, stage_end, 3,
-        {"type": "data_bar", "bar_color": theme["accent"], "min_type": "num", "min_value": 0,
-         "max_type": "num", "max_value": 1},
+        {"type": "data_bar", "bar_color": theme["data_bar"],
+         "bar_solid": theme["data_bar_solid"],
+         "min_type": "num", "min_value": 0, "max_type": "num", "max_value": 1},
     )
 
     level_chart = workbook.add_chart({"type": "bar"})

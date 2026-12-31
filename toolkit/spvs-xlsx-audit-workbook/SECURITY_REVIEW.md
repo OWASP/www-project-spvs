@@ -5,8 +5,10 @@
 This is a security review of `toolkit/spvs-xlsx-audit-workbook`,
 completed 2026-12-09. The tool is a Python script,
 `src/generate_workbook.py`, that reads the OWASP SPVS 2.0 requirements
-CSV bundled in this repository and writes `SPVS_2.0_Audit_Workbook.xlsx`,
-an Excel workbook someone uses to track a manual SPVS audit. It runs from
+CSV bundled in this repository and writes `SPVS_2.0_Audit_Workbook_Light.xlsx`
+and `SPVS_2.0_Audit_Workbook_Dark.xlsx` — the same Excel workbook in two
+colour themes — which someone uses to track a manual SPVS audit. The theme
+affects only cell formatting, so this review applies equally to both. It runs from
 the command line on a person's own machine; the output is opened later in
 Excel, LibreOffice Calc, or Google Sheets. It is never internet facing:
 no network calls, no local server, no subprocess use, and no CLI input

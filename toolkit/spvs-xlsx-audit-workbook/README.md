@@ -1,20 +1,21 @@
 # spvs-xlsx-audit-workbook
 
-**Shape:** Excel workbook (`.xlsx`) + generator script
+**Shape:** Excel workbook (`.xlsx`, light and dark) + generator script
 **Controls covered:** all 291 SPVS 2.0 controls, Levels 1-3, every CSV field
 **Part of:** the [SPVS community tools](../) set
 
 An audit-tracking spreadsheet for someone applying or auditing OWASP SPVS
 2.0 end-to-end, rather than running automation. Open
-`SPVS_2.0_Audit_Workbook.xlsx` and start filling in Status/Owner/Evidence/
-Notes per control — no setup required.
+`SPVS_2.0_Audit_Workbook_Light.xlsx` and start filling in Status/Owner/
+Evidence/Notes per control — no setup required. There is a dark-themed
+copy too; see [Themes](#themes).
 
 ![Dashboard](screenshots/dashboard.png)
 
 ## Quick start
 
-Open `SPVS_2.0_Audit_Workbook.xlsx` in Excel, LibreOffice Calc, or Google
-Sheets (upload/import). Start with the **Instructions** sheet.
+Open `SPVS_2.0_Audit_Workbook_Light.xlsx` in Excel, LibreOffice Calc, or
+Google Sheets (upload/import). Start with the **Instructions** sheet.
 
 ## How you'd actually use this
 
@@ -111,23 +112,54 @@ cannot sort a range containing locked cells while a sheet is protected,
 even with "Sort" allowed. Hand-edits to A-N are lost the next time someone
 runs `generate_workbook.py`.
 
+## Themes
+
+The same workbook ships twice. `_Light` is the canonical one — open that if
+you have no preference. `_Dark` is identical in structure, content and
+behaviour; only the colours differ, and they are the SPVS Visualizer's dark
+palette, so a status is the same colour here as in the browser tools.
+
+![Dashboard, dark](screenshots/dashboard-dark.png)
+
+![Controls sheet, dark](screenshots/controls-dark.png)
+
+![Audit columns, dark](screenshots/audit-dark.png)
+
+Two things to know before choosing it:
+
+- **A dark `.xlsx` is dark cells, not a dark application.** Excel has no
+  setting for a sheet's background colour, so the workbook colours its own
+  cells and a margin past them; everything beyond that — the canvas below
+  the last row, the ribbon, the formula bar — is painted by whatever theme
+  Excel itself is running. It looks right alongside Excel's Dark Gray or
+  Black theme, and like a dark panel on a white page otherwise.
+- **Print the light one.** The dark workbook is a solid ink flood across
+  every page.
+
+If you only want one of them in your copy of the repo, delete the other —
+nothing references them by name except the generator and its tests.
+
 ## Files
 
 ```
-SPVS_2.0_Audit_Workbook.xlsx   # the deliverable -- open this directly
+SPVS_2.0_Audit_Workbook_Light.xlsx   # the deliverable -- open this directly
+SPVS_2.0_Audit_Workbook_Dark.xlsx    # same workbook, dark theme
 src/
   generate_workbook.py
+  make_screenshots.sh
   requirements.txt
 tests/
   test_generate_workbook.py
+screenshots/
 README.md
 ```
 
 ## Maintenance
 
-If the SPVS 2.0 requirements CSV changes, regenerate this workbook rather
-than hand-editing it — hand edits to the Controls sheet structure will be
-lost on the next regeneration:
+If the SPVS 2.0 requirements CSV changes, regenerate the workbooks rather
+than hand-editing them — hand edits to the Controls sheet structure will be
+lost on the next regeneration. One command writes both themes, and CI fails
+if either committed file does not match what the generator produces:
 
 ```bash
 cd toolkit/spvs-xlsx-audit-workbook
@@ -147,24 +179,30 @@ python3 -m unittest discover -s tests
 ```
 
 This reads `../../2.0/OWASP_SPVS_2.0_-en_Requirements.csv` (relative to
-`src/`) and overwrites `SPVS_2.0_Audit_Workbook.xlsx` from scratch — any
+`src/`) and overwrites both workbooks from scratch — any
 in-progress audit data in an already-distributed copy of the workbook is
 unaffected (regenerating produces a fresh blank-audit-columns file; it
 doesn't touch anyone's filled-in copy).
 
 ### Regenerating the screenshots
 
-`--demo` writes a throwaway copy pre-filled with a plausible audit so the
-Dashboard's charts have real numbers in them. It is gitignored and must
-not be committed — the distributed workbook ships with blank audit
-columns.
+The images above are renders of the workbook, so they go stale whenever the
+generator changes anything visible. Unlike the workbooks themselves, CI
+cannot check them — rendering needs LibreOffice, which is not a dependency
+of this tool. Re-run this and commit the result:
 
 ```bash
-python3 src/generate_workbook.py --demo
-# XlsxWriter writes formulas without evaluating them, so the charts read as
-# empty until something recalculates the file. Forcing that in LibreOffice
-# needs a profile with OOXMLRecalcMode=0; see the generator's docstring.
+src/make_screenshots.sh      # needs soffice, pdftoppm and magick
 ```
+
+It builds `--demo` copies (pre-filled with a plausible audit so the charts
+have real numbers in them; gitignored, never committed), exports each to
+PDF and takes the pages. Two things it handles that are easy to get wrong
+by hand: XlsxWriter writes formulas without evaluating them, so LibreOffice
+has to be told to recalculate on load via a profile with
+`OOXMLRecalcMode=0`, and the Controls sheet prints two pages wide with the
+rows going down first, so the audit-columns view is the page halfway
+through the Controls pages, not page two.
 
 ## Disclaimer
 
