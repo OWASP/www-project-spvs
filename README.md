@@ -2,10 +2,28 @@
 
 # OWASP Secure Pipeline Verification Standard (SPVS)
 
-[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE.md)
-[![Slack](https://img.shields.io/badge/Slack-%23owasp--spvs-blue?logo=slack)](https://owasp.slack.com/archives/C0AQW879656)
-[![Last Commit](https://img.shields.io/github/last-commit/OWASP/www-project-spvs)](https://github.com/OWASP/www-project-spvs/commits/main)
-[![Contributions Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg)](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://github.com/OWASP/www-project-spvs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/OWASP/www-project-spvs?label=release&color=success"></a>
+  <a href="2.0/OWASP_SPVS_2.0_-en_Requirements.csv"><img alt="291 controls" src="https://img.shields.io/badge/controls-291-blue"></a>
+  <a href="https://owasp.org/projects/secure-pipeline-verification-standard-spvs"><img alt="OWASP Incubator Project" src="https://img.shields.io/badge/OWASP-Incubator%20Project-blue"></a>
+  <a href="LICENSE.md"><img alt="License: CC BY-SA 4.0" src="https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg"></a>
+</p>
+
+<p align="center">
+  <a href="https://owasp.slack.com/archives/C0AQW879656"><img alt="Slack: #owasp-spvs" src="https://img.shields.io/badge/Slack-%23owasp--spvs-blue?logo=slack"></a>
+  <a href="CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg"></a>
+  <a href="https://github.com/OWASP/www-project-spvs/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/OWASP/www-project-spvs"></a>
+  <a href="https://github.com/OWASP/www-project-spvs/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/OWASP/www-project-spvs?label=updated"></a>
+</p>
+
+| The standard | Using it | The project |
+|---|---|---|
+| [What is SPVS?](#what-is-spvs) | [How to Use SPVS](#how-to-use-spvs) | [Versioning and Releases](#versioning-and-releases) |
+| [SPVS 2.0: Current Release](#spvs-20-current-release) | [Compliance Mappings](#compliance-mappings) | [Contributing](#contributing) |
+| [Why Pipelines Are the Target](#why-pipelines-are-the-target) | [Who SPVS Is For](#who-spvs-is-for) | [Project Information](#project-information) |
+| [Verification Levels](#verification-levels) | [How SPVS Complements Other Standards](#how-spvs-complements-other-standards) | [Project Leaders](#project-leaders) |
+| [Requirement Categories](#requirement-categories) | [What SPVS is NOT](#what-spvs-is-not) | [Security](#security) |
+| | [How to Reference SPVS Requirements](#how-to-reference-spvs-requirements) | [License](#license) |
 
 ## What is SPVS?
 
@@ -20,6 +38,41 @@ can start where they are and work upward. Every requirement is phrased as a
 
 Think of it as the [ASVS](https://owasp.org/www-project-application-security-verification-standard/)
 for pipelines. Background and design rationale are in [docs/about.md](docs/about.md).
+
+---
+
+## SPVS 2.0: Current Release
+
+![SPVS 2.0: 291 testable controls, 5 pipeline stages, 3 maturity levels, 127 AI controls](assets/images/spvs-2-0-release.png)
+
+The current release is **SPVS 2.0** (November 2026).
+
+| Resource | Link |
+|---|---|
+| Requirements | [2.0 requirements (CSV)](2.0/OWASP_SPVS_2.0_-en_Requirements.csv) |
+| Release notes | [2.0 release notes](2.0/OWASP_SPVS-2.0-Release_Notes.md) |
+| Adoption guide | [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md) |
+| Column and category legend | [Categories Overview](2.0/OWASP_SPVS_Categories_Overview.md) |
+
+### What's new in 2.0
+
+- **One standard.** 1.0, the 1.5 AI release and the 1.6 supply chain release collapsed
+  into a single requirements file with one numbering scheme: **291 controls across 48
+  sub-categories**.
+- **AI and supply chain controls merged in, not bolted on.** Each sits in the stage and
+  sub-category where it applies, next to the related 1.0 control. 127 of the 291 address
+  AI and agents operating inside the pipeline.
+- **13 new controls** closing gaps found while combining, including dependency hash
+  verification (V2.6.2), a package publish-age cooldown (V2.6.6), secret scanning of
+  pipeline logs (V3.4.4) and CI/CD cache integrity verification (V3.13.5).
+- **Easier to work with.** New `req_name`, `tags`, `source_version` and `source_req_id`
+  columns, so a control can be named in a ticket, filtered by domain, and traced back to
+  its 1.x identifier.
+
+Earlier releases remain available for reference but are locked; new adopters should
+start at 2.0.
+
+---
 
 ## Why Pipelines Are the Target
 
@@ -47,55 +100,6 @@ Further reading:
 [Pipeline Attacks Are Getting Worse](docs/articles/pipeline-attacks-are-getting-worse.md)
 and [Why We Created OWASP SPVS](docs/articles/why-we-created-spvs.md).
 
-## Latest Stable Version
-
-The current release is **SPVS 2.0** (November 2026).
-
-| Resource | Link |
-|---|---|
-| Requirements | [2.0 requirements (CSV)](2.0/OWASP_SPVS_2.0_-en_Requirements.csv) |
-| Release notes | [2.0 release notes](2.0/OWASP_SPVS-2.0-Release_Notes.md) |
-| Adoption guide | [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md) |
-| Column and category legend | [Categories Overview](2.0/OWASP_SPVS_Categories_Overview.md) |
-
-2.0 consolidates 1.0, the 1.5 AI release and the 1.6 supply chain release into a single
-standard: **291 controls across 48 sub-categories**, with every control mapped to NIST SP
-800-53 Rev. 5, 220 to NIST SSDF (SP 800-218 v1.1), and 210 to the OWASP CI/CD Top 10.
-127 of the 291 address AI and agents operating inside the pipeline.
-
-Earlier releases remain available for reference but are locked; new adopters should
-start at 2.0.
-
----
-
-## What SPVS is NOT
-
-- **Not an application security standard.** SPVS verifies the pipeline, not the code it
-  builds. For the application itself, use OWASP ASVS.
-- **Not a governance or risk framework.** SPVS supplies the technical controls that risk
-  frameworks point at; it does not define risk assessment methodology. That is covered by
-  NIST C-SCRM and similar.
-- **Not a tool list.** SPVS is vendor-neutral. Controls describe the property to verify,
-  never the product that verifies it.
-- **Not a certification.** There is no SPVS audit, badge, or accreditation. Output from
-  an assessment is evidence toward a self-assessment, not an OWASP finding.
-
-## How SPVS complements other standards
-
-Supply chain security has no shortage of frameworks, and each has a deliberately specific
-scope. SPVS does not replace them; it covers the span between them.
-
-| Framework | Focus | Relationship to SPVS |
-|---|---|---|
-| SLSA | Build provenance and artifact integrity | Aligns with the SPVS Integrate and Release stages |
-| S2C2F | Secure consumption of open source dependencies | Feeds the SPVS Develop and Integrate stages |
-| OWASP SCVS | Component verification and SBOM | Component-centric; SPVS covers the pipeline producing them |
-| SCITT | Transparency infrastructure and cryptographic receipts | Plumbing SPVS provenance controls can be built on |
-| NIST C-SCRM | Enterprise supply chain risk governance | Operates above SPVS, at organizational level |
-| OWASP CI/CD Top 10 | The ten highest-impact CI/CD risks | Awareness; SPVS provides the controls that mitigate them |
-
-The longer comparison is in [docs/comparison.md](docs/comparison.md).
-
 ---
 
 ## Verification Levels
@@ -110,6 +114,8 @@ Levels are cumulative: 85 controls apply at Level 1, 231 at Level 2, and all 291
 Level 3. Each control is marked at the lowest level where it applies.
 
 ## Requirement Categories
+
+![SPVS 2.0 controls by stage and level](assets/images/spvs-controls-by-stage.png)
 
 | Stage | Sub-categories | Controls | L1 | L2 | L3 | Covers |
 |---|---:|---:|---:|---:|---:|---|
@@ -129,16 +135,78 @@ total; see [Verification Levels](#verification-levels) above.
 
 - **When designing a pipeline.** Use the controls at your target level as a checklist
   before you build, rather than retrofitting afterward.
-- **When assessing one.** Walk the controls, mark each implemented, partially
-  implemented or not implemented, record evidence and an owner, and turn the misses into
-  a backlog.
+- **When assessing an existing one.** Establish where you actually stand, with evidence,
+  rather than where you assume you do.
 - **In the pipeline itself.** Express controls as policy-as-code in OPA, GitHub Actions,
   GitLab CI or Jenkins, so the pipeline enforces them on every run.
 - **For audit and procurement.** Cite control IDs in findings and supplier questionnaires;
   the built-in NIST and CI/CD Top 10 mappings connect them to frameworks already in use.
 
-The full walkthrough is in [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md); for how
-each role uses the standard, see [docs/audience.md](docs/audience.md).
+### Running an assessment
+
+1. **Scope the pipeline:** repositories, build systems, registries, deployment targets.
+2. **Pick a target level.** Level 1 to establish a baseline, Level 2 for most
+   organizations, Level 3 for regulated or high-risk environments.
+3. **Assess each control honestly** as implemented, partially implemented or not
+   implemented, recording evidence and an owner for each.
+4. **Turn the misses into a prioritized backlog.**
+5. **Re-verify** annually, or after any major change to the pipeline.
+
+The full walkthrough is in [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md).
+
+## Compliance Mappings
+
+Mappings ship as columns in the requirements CSV, so pipeline evidence lands in a
+framework the organization already reports against rather than sitting beside it as a
+separate exercise.
+
+| Framework | Controls mapped |
+|---|---:|
+| NIST SP 800-53 Rev. 5 | 291 of 291 |
+| NIST SSDF (SP 800-218 v1.1) | 220 |
+| OWASP Top 10 CI/CD Security Risks | 210 |
+
+## Who SPVS Is For
+
+| Role | What SPVS gives you |
+|---|---|
+| Platform and DevOps engineers | A finite backlog instead of "harden the pipeline"; every control names a condition you can verify and close |
+| Application security teams | Shared vocabulary with the people who own the pipeline, and control IDs that survive from one assessment to the next |
+| Auditors and compliance teams | NIST 800-53, SSDF and CI/CD Top 10 mappings carried on the controls themselves |
+| Engineering leadership | A maturity scale to plan and budget against, where "Level 1 across all five stages" is a measurable statement |
+
+Security testers, red teams, vendors and procurement are covered in
+[docs/audience.md](docs/audience.md), along with the longer version of the above.
+
+---
+
+## How SPVS Complements Other Standards
+
+Supply chain security has no shortage of frameworks, and each has a deliberately specific
+scope. SPVS does not replace them; it covers the span between them.
+
+| Framework | Focus | Relationship to SPVS |
+|---|---|---|
+| SLSA | Build provenance and artifact integrity | Aligns with the SPVS Integrate and Release stages |
+| S2C2F | Secure consumption of open source dependencies | Feeds the SPVS Develop and Integrate stages |
+| OWASP SCVS | Component verification and SBOM | Component-centric; SPVS covers the pipeline producing them |
+| SCITT | Transparency infrastructure and cryptographic receipts | Plumbing SPVS provenance controls can be built on |
+| NIST C-SCRM | Enterprise supply chain risk governance | Operates above SPVS, at organizational level |
+| OWASP CI/CD Top 10 | The ten highest-impact CI/CD risks | Awareness; SPVS provides the controls that mitigate them |
+
+The longer comparison is in [docs/comparison.md](docs/comparison.md).
+
+## What SPVS is NOT
+
+- **Not an application security standard.** SPVS verifies the pipeline, not the code it
+  builds. For the application itself, use OWASP ASVS.
+- **Not a governance or risk framework.** SPVS supplies the technical controls that risk
+  frameworks point at; it does not define risk assessment methodology. That is covered by
+  NIST C-SCRM and similar.
+- **Not a tool list.** SPVS is vendor-neutral. Controls describe the property to verify,
+  never the product that verifies it.
+- **Not a certification.** There is no SPVS audit, badge, or accreditation. Output from
+  an assessment is evidence toward a self-assessment, not an OWASP finding.
 
 ## How to Reference SPVS Requirements
 
@@ -245,4 +313,10 @@ All contributors to OWASP projects are asked to abide by the
 
 ---
 
-🔍 Why did the SPVS framework start a band? It already had great stages.
+<p align="center">
+  <img alt="OWASP SPVS: assess and improve the security maturity of your software delivery pipeline, across all five stages" src="assets/images/spvs-hero.png" width="600">
+</p>
+
+<p align="center">
+  🔍 Why did the SPVS framework start a band? It already had great stages.
+</p>
