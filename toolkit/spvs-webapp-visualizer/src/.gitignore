@@ -1,0 +1,9 @@
+node_modules/
+
+# Build scaffolding. `npm run build` emits dist/ and then folds it into
+# the single committed spvs-visualizer.html, deleting it again -- see
+# build/bundle-single-file.mjs.
+dist/
+
+*.local
+.vite/
