@@ -1,0 +1,70 @@
+name: Toolkit tests
+
+# Runs each toolkit tool's own test suite, and checks that any generated
+# artifact committed alongside a generator still matches what the generator
+# produces. Tools added by later pull requests add a job here.
+
+on:
+  pull_request:
+    paths:
+      - 'toolkit/**'
+      - '.github/workflows/toolkit-tests.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'toolkit/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  spvs-xlsx-audit-workbook:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: toolkit/spvs-xlsx-audit-workbook
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Reads the tree and rebuilds the workbook; no git write operations.
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: pip install --quiet -r src/requirements.txt
+
+      - name: Run tests
+        # unittest, not pytest: the suite imports only the standard library
+        # plus the generator, so pytest would be an extra CI dependency for
+        # the same tests.
+        run: python -m unittest discover -s tests
+
+      - name: Check the committed workbook matches its generator
+        # The .xlsx is generated, not hand-authored, and git cannot diff a
+        # binary -- so the only way a reviewer can trust the committed file is
+        # to rebuild it and compare. Rebuilding here means an edit to
+        # generate_workbook.py that was never re-run fails the build instead
+        # of shipping a workbook that disagrees with the script that made it.
+        #
+        # This relies on the build being byte-reproducible: XlsxWriter writes
+        # fixed 1980 zip entry timestamps, and generate_workbook.py pins the
+        # document creation date (see WORKBOOK_CREATED) because that would
+        # otherwise be the current time.
+        run: |
+          set -euo pipefail
+          python src/generate_workbook.py
+          if ! git diff --exit-code -- SPVS_2.0_Audit_Workbook.xlsx; then
+            echo "::error file=toolkit/spvs-xlsx-audit-workbook/SPVS_2.0_Audit_Workbook.xlsx::The committed workbook does not match the output of src/generate_workbook.py. Run 'python src/generate_workbook.py' from the tool root and commit the result."
+            exit 1
+          fi
