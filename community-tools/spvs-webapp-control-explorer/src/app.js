@@ -1878,7 +1878,10 @@
           return;
         }
         if (parsed && parsed.schema_version && parsed.schema_version !== SCHEMA_VERSION) {
-          console.warn("Importing schema_version " + parsed.schema_version + "; attempting merge anyway.");
+          if (!window.confirm("This file reports schema_version " + parsed.schema_version + "; this tool expects " +
+                              SCHEMA_VERSION + ". Some fields may not line up.\n\nImport anyway?")) {
+            return;
+          }
         }
 
         if (!hasExistingWork()) {
