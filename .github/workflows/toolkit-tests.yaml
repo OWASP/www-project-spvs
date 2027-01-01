@@ -66,14 +66,22 @@ jobs:
         #
         # Content comparison still needs a stable document creation date,
         # which docProps/core.xml carries and generate_workbook.py pins; see
-        # WORKBOOK_CREATED.
+        # BUILD_DATE.
         run: |
           set -euo pipefail
           tmp="$(mktemp -d)"
           # Every committed workbook, so a drift in one theme cannot hide
-          # behind the other being current.
+          # behind the other being current. The --demo samples are skipped:
+          # they are gitignored, so a plain rebuild never produces them and
+          # comparing one would fail for the wrong reason. Filtered with a
+          # plain glob and a case test rather than an extglob pattern, which
+          # depends on shopt having run before the line is *parsed*.
           shopt -s nullglob
-          books=(SPVS_2.0_Audit_Workbook_*.xlsx)
+          books=()
+          for book in SPVS_2.0_Audit_Workbook_*.xlsx; do
+            case "$book" in *Sample*) continue ;; esac
+            books+=("$book")
+          done
           if [ ${#books[@]} -eq 0 ]; then
             echo "::error::No SPVS_2.0_Audit_Workbook_*.xlsx found to check."
             exit 1

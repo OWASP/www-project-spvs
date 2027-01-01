@@ -1,5 +1,12 @@
-"""Smoke tests for generate_workbook.py: current CLI/file-format behavior,
-plus a regression guard on the spreadsheet-formula-injection mitigation.
+"""Tests for generate_workbook.py.
+
+These guard invariants, not appearance. The workbook is redesigned from time
+to time; what must not change without someone noticing is:
+
+  * the Controls sheet never carries a live formula (spreadsheet injection),
+  * the Controls sheet is never protected (it silently breaks sorting),
+  * the sheet name, column headers and Status values other tools read,
+  * both themes are the same workbook in different colours.
 
 Run from the tool root: python3 -m unittest discover -s tests
 """
@@ -7,6 +14,7 @@ Run from the tool root: python3 -m unittest discover -s tests
 from __future__ import annotations
 
 import csv
+import re
 import subprocess
 import sys
 import unittest
@@ -19,251 +27,297 @@ sys.path.insert(0, str(SRC))
 
 import generate_workbook as gw  # noqa: E402
 
+# The Controls sheet is an interface. spvs-webapp-visualizer imports a
+# filled-in workbook by resolving the sheet by name and reading these
+# headers by exact string; anything it cannot find, it cannot import.
+CONTRACT_HEADERS = ["Req ID", "Status", "Owner", "Evidence / Link", "Notes", "Last Reviewed"]
 
-def _sheet_xml(xlsx_path: Path, sheet_filename: str) -> str:
+ALL_HEADERS = [
+    "Req ID", "Requirement Name", "Requirement", "Stage", "Sub-Category",
+    "Maturity Level", "Tags", "NIST 800-53", "NIST SSDF", "OWASP CI/CD Top 10",
+    "Category ID", "Sub-Category ID", "Source Version", "Source Req ID",
+    "Status", "Owner", "Evidence / Link", "Notes", "Last Reviewed",
+]
+
+
+def _sheet_xml(xlsx_path: Path, sheet_name: str) -> str:
+    """The XML of a sheet, found by name.
+
+    Never index worksheets by position. A redesign moved Controls from
+    sheet2.xml to sheet6.xml, and a positional lookup would have kept
+    passing against whatever sheet happened to land in that slot. This
+    resolves the name through workbook.xml and its relationships, which is
+    also exactly what the visualizer's xlsx.ts does.
+    """
     with zipfile.ZipFile(xlsx_path) as zf:
-        return zf.read(f"xl/worksheets/{sheet_filename}").decode("utf-8")
+        book = zf.read("xl/workbook.xml").decode("utf-8")
+        match = re.search(rf'<sheet name="{re.escape(sheet_name)}"[^>]*r:id="(rId\d+)"', book)
+        if not match:
+            raise AssertionError(f"no sheet named {sheet_name!r} in {xlsx_path.name}")
+        rels = zf.read("xl/_rels/workbook.xml.rels").decode("utf-8")
+        target = re.search(rf'Id="{match.group(1)}"[^>]*Target="([^"]+)"', rels).group(1)
+        return zf.read("xl/" + target.lstrip("/")).decode("utf-8")
 
 
-def _workbook_xml(xlsx_path: Path) -> str:
+def _shared_strings(xlsx_path: Path) -> list[str]:
     with zipfile.ZipFile(xlsx_path) as zf:
-        return zf.read("xl/workbook.xml").decode("utf-8")
+        xml = zf.read("xl/sharedStrings.xml").decode("utf-8")
+    # A styled cell is split into <r><t> runs; concatenating them is what
+    # reassembles "Not Applicable" from "Not " + "Applicable".
+    return ["".join(re.findall(r"<t[^>]*>(.*?)</t>", si, re.S))
+            for si in re.findall(r"<si>(.*?)</si>", xml, re.S)]
 
 
-class BuildTests(unittest.TestCase):
-    def test_build_writes_all_controls_and_expected_sheets(self):
-        out = Path(self._tmp_dir()) / "out.xlsx"
-        total = gw.build(out)
+def _header_row(xlsx_path: Path, sheet_name: str) -> list[str]:
+    xml = _sheet_xml(xlsx_path, sheet_name)
+    strings = _shared_strings(xlsx_path)
+    row = re.search(r'<row r="1"[^>]*>(.*?)</row>', xml, re.S)
+    if not row:
+        raise AssertionError(f"{sheet_name} has no row 1")
+    return [strings[int(i)] for i in re.findall(r'<c [^>]*t="s"[^>]*><v>(\d+)</v>', row.group(1))]
 
-        self.assertEqual(total, 291)
-        self.assertTrue(out.exists())
-        self.assertTrue(zipfile.is_zipfile(out))
 
-        workbook_xml = _workbook_xml(out)
-        for sheet_name in ("Instructions", "Controls", "Dashboard"):
-            self.assertIn(f'name="{sheet_name}"', workbook_xml)
+class WorkbookTests(unittest.TestCase):
+    """Builds a real workbook once; the assertions read it back."""
 
-    def test_demo_build_fills_audit_columns(self):
-        out = Path(self._tmp_dir()) / "demo.xlsx"
-        total = gw.build(out, demo=True)
-
-        self.assertEqual(total, 291)
-        controls_xml = _sheet_xml(out, "sheet2.xml")
-        # DEMO_CYCLE always starts with "Implemented" for the first data row.
-        self.assertIn("Implemented", controls_xml)
-
-    def test_controls_sheet_has_no_formulas(self):
-        """Regression guard: the Controls sheet is built entirely from CSV
-        and demo text via write_string/write_number. If a future change
-        reintroduces the generic write() for CSV-derived content, a cell
-        starting with '=', '+', '-' or '@' would be promoted to a live
-        formula -- classic spreadsheet/CSV injection. A live formula
-        anywhere on this sheet means that guarantee broke.
-        """
-        tmp = Path(self._tmp_dir())
-        out = tmp / "formula_check.xlsx"
-        # The real CSV has no cell starting with = + - or @, so build from a
-        # copy that does.
-        with gw.SOURCE_CSV.open(newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            fieldnames, rows = reader.fieldnames, list(reader)
-        rows[0]["req_description"] = '=HYPERLINK("http://example.invalid","x")'
-        rows[1]["req_name"] = "+SUM(1,1)"
-        rows[2]["tags"] = "-2+3"
-        rows[3]["OWASP_CICD_Top10"] = "@SUM(1,1)"
-        hostile = tmp / "hostile.csv"
-        with hostile.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-
-        original_source = gw.SOURCE_CSV
-        gw.SOURCE_CSV = hostile
-        try:
-            gw.build(out, demo=True)
-        finally:
-            gw.SOURCE_CSV = original_source
-
-        controls_xml = _sheet_xml(out, "sheet2.xml")
-        self.assertNotIn("<f>", controls_xml)
-        self.assertNotIn("<f ", controls_xml)
-
-    def test_last_reviewed_date_validation_uses_serial_numbers(self):
-        """Regression guard: XlsxWriter needs a datetime.date (converted to
-        a serial number) for a 'date'-type validation's minimum/maximum,
-        not a formula string. A formula string like "=DATE(1900,1,1)" gets
-        written verbatim and Excel does not evaluate it for this
-        validation type, so every real date entered is rejected.
-        """
-        out = Path(self._tmp_dir()) / "dates.xlsx"
-        gw.build(out)
-
-        controls_xml = _sheet_xml(out, "sheet2.xml")
-        self.assertIn("<formula1>1</formula1><formula2>109574</formula2>", controls_xml)
-
-    def test_controls_sheet_has_no_protection(self):
-        """Regression guard: sheet protection was removed because Excel
-        cannot sort a range containing locked cells on a protected sheet,
-        even with Sort explicitly allowed -- it silently broke the
-        sortable table this tool promises. Don't reintroduce it.
-        """
-        out = Path(self._tmp_dir()) / "unprotected.xlsx"
-        gw.build(out)
-
-        controls_xml = _sheet_xml(out, "sheet2.xml")
-        self.assertNotIn("<sheetProtection", controls_xml)
-
-    def test_controls_headers_schema_snapshot(self):
-        self.assertEqual(
-            gw.CONTROLS_HEADERS,
-            [
-                "Req ID", "Requirement Name", "Requirement", "Stage", "Sub-Category",
-                "Maturity Level", "Tags", "NIST 800-53", "NIST SSDF", "OWASP CI/CD Top 10",
-                "Category ID", "Sub-Category ID", "Source Version", "Source Req ID",
-                "Status", "Owner", "Evidence / Link", "Notes", "Last Reviewed",
-            ],
-        )
-
-    def test_load_controls_raises_on_missing_level_marker(self):
-        tmp_csv = Path(self._tmp_dir()) / "bad.csv"
-        fieldnames = [col for _, col, _, _ in gw.CONTROL_COLUMNS if col is not None]
-        fieldnames += ["level 1", "level 2", "level 3"]
-        with tmp_csv.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            row = {name: "x" for name in fieldnames}
-            row["req_id"] = "SPVS-TEST-1"
-            row["level 1"] = row["level 2"] = row["level 3"] = ""
-            writer.writerow(row)
-
-        original_source = gw.SOURCE_CSV
-        gw.SOURCE_CSV = tmp_csv
-        try:
-            with self.assertRaises(ValueError):
-                gw._load_controls()
-        finally:
-            gw.SOURCE_CSV = original_source
-
-    def _tmp_dir(self) -> str:
+    @classmethod
+    def setUpClass(cls):
         import tempfile
 
-        d = tempfile.mkdtemp()
-        self.addCleanup(lambda: __import__("shutil").rmtree(d, ignore_errors=True))
-        return d
+        cls._dir = tempfile.mkdtemp()
+        cls.csv = gw.find_csv()
+        cls.controls = gw.load_controls(cls.csv)
+        cls.light = Path(cls._dir) / "light.xlsx"
+        cls.dark = Path(cls._dir) / "dark.xlsx"
+        gw.Book(cls.light, gw.load_controls(cls.csv), "light", False)
+        gw.Book(cls.dark, gw.load_controls(cls.csv), "dark", False)
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+
+        shutil.rmtree(cls._dir, ignore_errors=True)
+
+    def test_builds_every_expected_sheet(self):
+        self.assertEqual(len(self.controls), 291)
+        for name in ("Start Here", "Maturity Map", "Dashboard", "Control Lookup",
+                     "Gaps", "Controls", "Audit Info", "Legend", "Resources", "Engine"):
+            _sheet_xml(self.light, name)  # raises if absent
+
+    def test_controls_headers_schema_snapshot(self):
+        self.assertEqual(_header_row(self.light, gw.CONTROLS), ALL_HEADERS)
+        self.assertEqual(_header_row(self.dark, gw.CONTROLS), ALL_HEADERS)
+
+    def test_controls_sheet_carries_the_import_contract(self):
+        headers = _header_row(self.light, gw.CONTROLS)
+        missing = [h for h in CONTRACT_HEADERS if h not in headers]
+        self.assertEqual(missing, [], "spvs-webapp-visualizer reads these by exact name")
+
+    def test_status_values_are_exactly_the_five(self):
+        self.assertEqual(gw.STATUSES, [
+            "Not Started", "In Progress", "Implemented",
+            "Not Applicable", "N/A - Compensating Control",
+        ])
+        xml = _sheet_xml(self.light, gw.CONTROLS)
+        dropdowns = re.findall(r"<formula1>\"([^\"]+)\"</formula1>", xml)
+        self.assertIn(",".join(gw.STATUSES), dropdowns)
+
+    def test_controls_sheet_has_no_protection(self):
+        """Regression guard: sheet protection was removed because Excel cannot
+        sort a range containing locked cells on a protected sheet, even with
+        Sort explicitly allowed -- it silently broke the sortable table this
+        tool promises. Don't reintroduce it.
+        """
+        self.assertNotIn("<sheetProtection", _sheet_xml(self.light, gw.CONTROLS))
+        self.assertNotIn("<sheetProtection", _sheet_xml(self.dark, gw.CONTROLS))
+
+    def test_last_reviewed_validation_uses_a_serial_not_a_formula_string(self):
+        """Regression guard: a 'date' validation needs a serial number.
+        A formula string like "=DATE(1900,1,1)" is written verbatim and Excel
+        does not evaluate it for this validation type, so every real date
+        entered gets rejected. Asserts the shape, not a particular range, so
+        changing the accepted window doesn't require editing a test.
+        """
+        xml = _sheet_xml(self.light, gw.CONTROLS)
+        date_dvs = re.findall(r'<dataValidation [^>]*type="date"[^>]*>(.*?)</dataValidation>', xml, re.S)
+        self.assertTrue(date_dvs, "Last Reviewed should carry a date validation")
+        for body in date_dvs:
+            for bound in re.findall(r"<formula\d>([^<]*)</formula\d>", body):
+                self.assertRegex(bound.strip(), r"^\d+(\.\d+)?$",
+                                 "date validation bounds must be serial numbers")
+
+    def test_sheets_are_resolved_by_name_not_position(self):
+        """The helper has to do real work: Controls is no longer sheet2.xml,
+        and a positional lookup would silently read the wrong sheet.
+        """
+        with zipfile.ZipFile(self.light) as zf:
+            by_position = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        self.assertNotEqual(by_position, _sheet_xml(self.light, gw.CONTROLS))
+
+
+class InjectionTests(unittest.TestCase):
+    def test_controls_sheet_has_no_formulas_from_hostile_csv(self):
+        """Regression guard: the Controls sheet is built entirely from CSV text
+        via write_string. If a future change routes that text through write()
+        -- or through merge_range(), which calls write() internally -- a cell
+        starting with '=', '+', '-' or '@' becomes a live formula: classic
+        spreadsheet injection. A live formula anywhere on this sheet means
+        that guarantee broke.
+        """
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+
+        with gw.find_csv().open(newline="", encoding="utf-8-sig") as fh:
+            reader = csv.reader(fh)
+            head = next(reader)
+            rows = [r for r in reader if any(c.strip() for c in r)]
+
+        def at(prefix):
+            norm = [re.sub(r"\s+", " ", h).strip().lower() for h in head]
+            return next(i for i, h in enumerate(norm) if h.startswith(prefix))
+
+        rows[0][at("req_description")] = '=HYPERLINK("http://example.invalid","x")'
+        rows[1][at("req_name")] = "+SUM(1,1)"
+        rows[2][at("tags")] = "-2+3"
+        rows[3][at("owasp_cicd")] = "@SUM(1,1)"
+
+        hostile = tmp / "hostile.csv"
+        with hostile.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(head)
+            writer.writerows(rows)
+
+        out = tmp / "hostile.xlsx"
+        gw.Book(out, gw.load_controls(hostile), "light", False)
+
+        xml = _sheet_xml(out, gw.CONTROLS)
+        # "<formula>" from a conditional format contains neither of these, so
+        # the guard stays specific to live cell formulas. Do not loosen to
+        # "<f" -- that is the whole margin this test runs on.
+        self.assertNotIn("<f>", xml)
+        self.assertNotIn("<f ", xml)
 
 
 class ThemeTests(unittest.TestCase):
-    """The two workbooks must differ only in color, never in content."""
-
-    def test_light_palette_snapshot(self):
-        """Regression guard on a deliberate decision: the light workbook was
-        reviewed and approved, and adding a dark theme was not allowed to
-        restyle it. If these values change, the light workbook changed.
+    def test_every_theme_defines_every_role(self):
+        """A role missing from one theme is a KeyError part-way through
+        writing a file, which leaves a half-built workbook behind.
         """
-        light = gw.THEMES["light"]
-        self.assertEqual(light["ink"], "#0F1D30")
-        self.assertEqual(light["ink_light"], "#1C3252")
-        self.assertEqual(light["accent"], "#1E88A8")
-        self.assertEqual(light["paper"], "#F4F7FA")
-        self.assertEqual(light["rule"], "#C9D4E0")
-        self.assertEqual(light["muted"], "#5A6B7F")
-        self.assertEqual(light["table_style"], "Table Style Medium 2")
-        self.assertTrue(light["banded_rows"])
-        # None, not a color: the light workbook sits on Excel's own canvas.
-        for key in ("body_bg", "body_text", "band", "chart_bg"):
-            self.assertIsNone(light[key], f"light {key} should stay unset")
+        roles = {k for t in gw.THEMES.values() for k in t}
+        for name, theme in gw.THEMES.items():
+            self.assertEqual(set(theme), roles, f"{name} theme is missing a role")
 
-    def test_unknown_theme_raises(self):
-        """Silently falling back to light would ship the wrong workbook."""
-        out = Path(self._tmp_dir()) / "nope.xlsx"
-        with self.assertRaises(ValueError):
-            gw.build(out, theme="solarized")
+    def test_unknown_theme_fails_loudly(self):
+        """Silently falling back to a default would ship the wrong workbook."""
+        with self.assertRaises(KeyError):
+            gw.Book(Path("/dev/null"), [], "solarized", False)
 
-    def test_themes_differ_in_style_but_not_content(self):
-        tmp = Path(self._tmp_dir())
-        light, dark = tmp / "light.xlsx", tmp / "dark.xlsx"
-        gw.build(light, theme="light")
-        gw.build(dark, theme="dark")
+    def test_themes_carry_identical_control_data(self):
+        """The dark workbook must be the same standard, not a different or
+        reordered one -- that is what another tool imports.
 
-        def part(path: Path, name: str) -> bytes:
-            with zipfile.ZipFile(path) as zf:
-                return zf.read(name)
-
-        # Same strings in the same order: the dark workbook is the same
-        # standard, not a different or reordered one. This is what the
-        # visualizer reads when it imports a filled-in workbook.
-        self.assertEqual(
-            part(light, "xl/sharedStrings.xml"),
-            part(dark, "xl/sharedStrings.xml"),
-        )
-        self.assertNotEqual(part(light, "xl/styles.xml"), part(dark, "xl/styles.xml"))
-
-    def test_dark_controls_sheet_is_dark(self):
-        out = Path(self._tmp_dir()) / "dark.xlsx"
-        gw.build(out, theme="dark")
-
-        controls_xml = _sheet_xml(out, "sheet2.xml")
-        # Banding is a conditional format, because the built-in table
-        # styles are light and paint over the sheet fill.
-        self.assertIn("MOD(ROW(),2)=0", controls_xml)
-        # Gridlines off: they draw over a filled cell and read as damage.
-        self.assertIn('showGridLines="0"', controls_xml)
-
-        with zipfile.ZipFile(out) as zf:
-            table_xml = zf.read("xl/tables/table1.xml").decode("utf-8")
-        self.assertIn("TableStyleDark11", table_xml)
-        self.assertIn('showRowStripes="0"', table_xml)
-
-    def test_dark_status_colors_come_from_the_visualizer_tokens(self):
-        """These are tokens.css values, not choices made here. If one drifts,
-        the workbook and the browser tools stop agreeing on what a status
-        looks like.
+        Compares the Controls sheet's text rather than the whole shared
+        string table: the two themes legitimately differ in prose elsewhere,
+        because the onboarding text names the colour of the input cells
+        ("the orange boxes" / "the yellow boxes").
         """
-        dark = gw.THEMES["dark"]["status"]
-        self.assertEqual(dark["Implemented"][1], "#3ec971")               # --status-met
-        self.assertEqual(dark["In Progress"][1], "#e0a93d")              # --status-partial
-        self.assertEqual(dark["Not Started"][1], "#8f949e")              # --status-not-assessed
-        self.assertEqual(dark["Not Applicable"][1], "#a0a4ba")           # --status-not-applicable
-        self.assertEqual(dark["N/A - Compensating Control"][1], "#35c4b4")  # --status-compensating
-        # Every workbook status needs a color in every theme, or a build
-        # raises KeyError halfway through writing a file.
-        for name, palette in gw.THEMES.items():
-            self.assertEqual(
-                sorted(palette["status"]), sorted(gw.STATUS_VALUES),
-                f"{name} theme is missing a status color",
-            )
-
-    def test_output_paths_are_distinct_and_at_the_tool_root(self):
-        paths = {t: gw.output_path(t) for t in gw.THEMES}
-        self.assertEqual(len(set(paths.values())), len(paths))
-        for theme, path in paths.items():
-            self.assertEqual(path.parent.resolve(), TOOL_ROOT.resolve())
-            self.assertTrue(path.name.endswith(".xlsx"))
-            self.assertIn(theme.capitalize(), path.name)
-        # The demo copies must not collide with the committed workbooks.
-        for theme in gw.THEMES:
-            self.assertNotEqual(gw.output_path(theme), gw.output_path(theme, demo=True))
-            self.assertIn("_demo", gw.output_path(theme, demo=True).name)
-
-    def _tmp_dir(self) -> str:
         import tempfile
 
-        d = tempfile.mkdtemp()
-        self.addCleanup(lambda: __import__("shutil").rmtree(d, ignore_errors=True))
-        return d
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+        csv_path = gw.find_csv()
+        light, dark = tmp / "l.xlsx", tmp / "d.xlsx"
+        gw.Book(light, gw.load_controls(csv_path), "light", False)
+        gw.Book(dark, gw.load_controls(csv_path), "dark", False)
+
+        def controls_text(path):
+            xml = _sheet_xml(path, gw.CONTROLS)
+            strings = _shared_strings(path)
+            return [strings[int(i)]
+                    for i in re.findall(r'<c [^>]*t="s"[^>]*><v>(\d+)</v>', xml)]
+
+        light_text, dark_text = controls_text(light), controls_text(dark)
+        self.assertEqual(light_text, dark_text)
+        self.assertGreater(len(light_text), len(ALL_HEADERS),
+                           "expected the control rows, not just the header")
+
+        with zipfile.ZipFile(light) as zf:
+            light_styles = zf.read("xl/styles.xml")
+        with zipfile.ZipFile(dark) as zf:
+            dark_styles = zf.read("xl/styles.xml")
+        self.assertNotEqual(light_styles, dark_styles)
+
+    def test_theme_prose_difference_is_only_the_input_colour(self):
+        """The two themes name their input cells by colour, so a handful of
+        strings differ. Pin that to the colour words: any *other* text
+        drifting apart means the workbooks have stopped being the same
+        document in two palettes.
+        """
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+        csv_path = gw.find_csv()
+        light, dark = tmp / "l.xlsx", tmp / "d.xlsx"
+        gw.Book(light, gw.load_controls(csv_path), "light", False)
+        gw.Book(dark, gw.load_controls(csv_path), "dark", False)
+
+        def blank_colour(strings, word):
+            # Case-insensitive: the word appears mid-sentence ("the orange
+            # boxes") and title-cased as a label ("Orange boxes only").
+            pattern = re.compile(re.escape(word), re.IGNORECASE)
+            return [pattern.sub("<input>", s) for s in strings]
+
+        self.assertEqual(
+            blank_colour(_shared_strings(light), gw.THEMES["light"]["input_name"]),
+            blank_colour(_shared_strings(dark), gw.THEMES["dark"]["input_name"]),
+        )
+
+
+class LoaderTests(unittest.TestCase):
+    def test_rejects_a_control_without_exactly_one_maturity_level(self):
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+
+        with gw.find_csv().open(newline="", encoding="utf-8-sig") as fh:
+            reader = csv.reader(fh)
+            head = next(reader)
+            rows = [r for r in reader if any(c.strip() for c in r)]
+
+        norm = [re.sub(r"\s+", " ", h).strip().lower() for h in head]
+        for n in gw.LEVELS:
+            rows[0][next(i for i, h in enumerate(norm) if h.startswith(f"level {n}"))] = ""
+
+        bad = tmp / "bad.csv"
+        with bad.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(head)
+            writer.writerows(rows)
+
+        with self.assertRaises(ValueError):
+            gw.load_controls(bad)
 
 
 class CliTests(unittest.TestCase):
-    def test_help_exits_zero_and_documents_demo_flag(self):
+    def test_help_exits_zero_and_documents_the_flags(self):
         result = subprocess.run(
             [sys.executable, "src/generate_workbook.py", "--help"],
-            cwd=TOOL_ROOT,
-            capture_output=True,
-            text=True,
+            cwd=TOOL_ROOT, capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, 0)
         self.assertIn("--demo", result.stdout)
-        self.assertIn("--theme", result.stdout)
+        self.assertIn("--csv", result.stdout)
+
+    def test_pinned_xlsxwriter_matches_requirements(self):
+        """The script refuses to run against any other version, so a bump in
+        one place and not the other is an immediate hard failure.
+        """
+        req = (SRC / "requirements.txt").read_text()
+        self.assertIn(f"XlsxWriter=={gw.PINNED_XLSXWRITER}", req)
 
 
 if __name__ == "__main__":
