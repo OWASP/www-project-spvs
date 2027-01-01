@@ -3,22 +3,58 @@
 ## Overview
 
 This is a security review of `toolkit/spvs-xlsx-audit-workbook`,
-completed 2026-12-09. The tool is a Python script,
-`src/generate_workbook.py`, that reads the OWASP SPVS 2.0 requirements
-CSV bundled in this repository and writes `SPVS_2.0_Audit_Workbook_Light.xlsx`
-and `SPVS_2.0_Audit_Workbook_Dark.xlsx` — the same Excel workbook in two
+completed 2026-12-09 and re-confirmed 2027-01-01 against the redesigned
+generator. The tool is a Python script, `src/generate_workbook.py`, that
+reads the OWASP SPVS 2.0 requirements CSV bundled in this repository and
+writes `SPVS_2.0_Audit_Workbook_Light.xlsx` and
+`SPVS_2.0_Audit_Workbook_Dark.xlsx` — the same Excel workbook in two
 colour themes — which someone uses to track a manual SPVS audit. The theme
 affects only cell formatting, so this review applies equally to both. It runs from
 the command line on a person's own machine; the output is opened later in
 Excel, LibreOffice Calc, or Google Sheets. It is never internet facing:
 no network calls, no local server, no subprocess use, and no CLI input
-beyond an optional `--demo` flag. The main trust boundary is the
+beyond `--csv`, `--out` and `--demo`. The main trust boundary is the
 requirements CSV flowing into the cells of the generated workbook. Overall
 risk is low. The realistic worst case is a maliciously crafted
 requirements CSV (for example, through a compromised or malicious pull
 request) attempting spreadsheet-formula or DDE injection against whoever
 opens the generated workbook; the code already defends against this, and
 this review added a regression test for it rather than finding a gap.
+
+### What the 2027-01-01 re-confirmation covered
+
+The generator was replaced wholesale: roughly 950 lines producing three
+sheets became roughly 2000 lines producing nine visible sheets plus a
+hidden `Engine` sheet of calculation formulas. The shape of the threat
+model did not change — still a local script, CSV in, `.xlsx` out, no
+network and no subprocess — so this review was re-confirmed rather than
+redone. What was checked against the new code:
+
+- **The injection mitigation is intact and now broader.** CSV text still
+  only ever reaches a cell through `write_string()`. The new code also
+  never passes CSV text to `merge_range()`, which calls `write()`
+  internally and would have reintroduced the hazard through a side door;
+  it is only ever called with `""`. The workbook is additionally opened
+  with `strings_to_formulas`, `strings_to_urls` and `strings_to_numbers`
+  all disabled, so a leading `=`, `+`, `-` or `@` could not be promoted to
+  a formula even if a future change did reach for `write()`. The
+  regression test builds from a hostile CSV and asserts no live formula
+  lands on the Controls sheet.
+- **No new external surface.** The workbook contains no hyperlinks and no
+  cell comments; the Resources tab's addresses are plain text. There is no
+  VBA project, no external data connection, and no DDE.
+- **CSV parsing got stricter, not looser.** The loader now validates the
+  field count of every record, requires exactly one maturity level per
+  control, and rejects duplicate requirement IDs, each with a clear error
+  rather than a silent skip.
+- **Determinism is a security property here, not just a convenience.** The
+  document creation date is pinned, so the committed workbooks rebuild
+  byte-for-byte. That is what lets CI prove the committed binary is the
+  output of the reviewed script, which a reviewer cannot check by reading a
+  zip of XML.
+
+Dependencies are unchanged: XlsxWriter 3.3.5 remains the only one, and the
+script now refuses to run against any other version.
 
 ## Dependencies
 
