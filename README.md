@@ -154,6 +154,37 @@ total; see [Verification Levels](#verification-levels) above.
 
 The full walkthrough is in [How to Use SPVS](2.0/OWASP_SPVS_How_To_Use_SPVS.md).
 
+## Tools
+
+You don't have to do that by hand. The [SPVS Toolkit](toolkit/README.md) is a
+set of reference tools built by the project — Apache-2.0, designed to compose,
+and documented there in full.
+
+### Available now
+
+| Tool | What it does |
+|---|---|
+| [`spvs-xlsx-audit-workbook`](toolkit/spvs-xlsx-audit-workbook/README.md) | All 291 controls in a spreadsheet — nine tabs, light and dark, with a dashboard, a gap list and the NIST and OWASP CI/CD crosswalks. Open it and start typing; no setup |
+
+Its Dashboard and Control Lookup tabs, in both themes:
+
+| | |
+|---|---|
+| ![The audit workbook's Dashboard tab, light](toolkit/spvs-xlsx-audit-workbook/screenshots/dashboard.png) | ![The audit workbook's Dashboard tab, dark](toolkit/spvs-xlsx-audit-workbook/screenshots/dashboard-dark.png) |
+| ![The audit workbook's Control Lookup tab, light](toolkit/spvs-xlsx-audit-workbook/screenshots/control-lookup.png) | ![The audit workbook's Control Lookup tab, dark](toolkit/spvs-xlsx-audit-workbook/screenshots/control-lookup-dark.png) |
+
+### In development
+
+Not in the repository yet — each lands in its own pull request.
+
+| Tool | What it will do |
+|---|---|
+| `spvs-webapp-control-explorer` | Search, filter and self-audit all 291 controls in one offline HTML file |
+| `spvs-webapp-visualizer` | Eleven views over the standard, and over your own filled-in workbook |
+| `spvs-skill-level1-self-assessment` | Interviews you through the Level 1 controls no API can check |
+| `spvs-cli-level1-checker` | Automates 26 of the 85 Level 1 controls against a live repository |
+| `spvs-github-action-level1-checker` | Runs that checker on every push, warning rather than blocking |
+
 ## Compliance Mappings
 
 Mappings ship as columns in the requirements CSV, so pipeline evidence lands in a
