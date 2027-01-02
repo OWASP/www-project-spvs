@@ -19,11 +19,12 @@
 | The standard | Using it | The project |
 |---|---|---|
 | [What is SPVS?](#what-is-spvs) | [How to Use SPVS](#how-to-use-spvs) | [Versioning and Releases](#versioning-and-releases) |
-| [SPVS 2.0: Current Release](#spvs-20-current-release) | [Compliance Mappings](#compliance-mappings) | [Contributing](#contributing) |
-| [Why Pipelines Are the Target](#why-pipelines-are-the-target) | [Who SPVS Is For](#who-spvs-is-for) | [Project Information](#project-information) |
-| [Verification Levels](#verification-levels) | [How SPVS Complements Other Standards](#how-spvs-complements-other-standards) | [Project Leaders](#project-leaders) |
-| [Requirement Categories](#requirement-categories) | [What SPVS is NOT](#what-spvs-is-not) | [Security](#security) |
-| | [How to Reference SPVS Requirements](#how-to-reference-spvs-requirements) | [License](#license) |
+| [SPVS 2.0: Current Release](#spvs-20-current-release) | [Tools](#tools) | [Contributing](#contributing) |
+| [Why Pipelines Are the Target](#why-pipelines-are-the-target) | [Compliance Mappings](#compliance-mappings) | [Project Information](#project-information) |
+| [Verification Levels](#verification-levels) | [Who SPVS Is For](#who-spvs-is-for) | [Project Leaders](#project-leaders) |
+| [Requirement Categories](#requirement-categories) | [How SPVS Complements Other Standards](#how-spvs-complements-other-standards) | [Security](#security) |
+| | [What SPVS is NOT](#what-spvs-is-not) | [License](#license) |
+| | [How to Reference SPVS Requirements](#how-to-reference-spvs-requirements) | |
 
 ## What is SPVS?
 
