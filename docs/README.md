@@ -32,3 +32,5 @@ maintained reference material.
 - [RELEASE.md](../RELEASE.md): versioning and release policy
 - [CONTRIBUTING.md](../CONTRIBUTING.md): how to propose or correct a control
 - [How to Use SPVS](../2.0/OWASP_SPVS_How_To_Use_SPVS.md): the adoption walkthrough
+- [SPVS Toolkit](../toolkit/README.md): reference tools for working through the
+  controls, including an audit workbook covering all 291

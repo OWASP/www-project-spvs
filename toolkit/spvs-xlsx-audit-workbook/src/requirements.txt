@@ -1,0 +1,6 @@
+# XlsxWriter: generates the .xlsx from scratch (write-only, which fits this
+# generate-only use case). Actively maintained -- releases roughly every
+# 1-4 weeks -- unlike openpyxl, whose last release was mid-2024. Pinned to
+# the verified current release (BSD-2-Clause, no known vulnerabilities per
+# pip-audit as of 2026-12-09) rather than a range.
+XlsxWriter==3.3.5

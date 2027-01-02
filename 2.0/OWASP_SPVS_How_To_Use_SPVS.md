@@ -72,6 +72,13 @@ For each category and sub-category:
 
 Use the SPVS control IDs to maintain traceability and facilitate audits.
 
+You do not have to build the tracker yourself. The
+[SPVS Toolkit](../toolkit/README.md) includes an
+[audit workbook](../toolkit/spvs-xlsx-audit-workbook/README.md): all 291
+controls in a spreadsheet, with a status dropdown, owner and evidence columns,
+the NIST and OWASP CI/CD mappings on the same row, and a dashboard that shows
+where you stand as you fill it in. Open it and start at Step 3 — no setup.
+
 ---
 
 ### Step 4. Implement Improvements
@@ -116,6 +123,7 @@ Document each verification review and update evidence as needed.
 ## References
 - [OWASP SPVS Project Page](https://owasp.org/projects/secure-pipeline-verification-standard-spvs)  
 - [OWASP SPVS GitHub Repository](https://github.com/OWASP/www-project-spvs/)  
+- [SPVS Toolkit](../toolkit/README.md) — reference tools for working through the controls  
 - [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/)  
 - [OWASP CI/CD Top 10](https://owasp.org/www-project-top-10-ci-cd-security-risks/)  
 - [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final)

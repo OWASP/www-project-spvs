@@ -57,3 +57,5 @@ and as a reference when evaluating pipeline tooling.
 - [How to Use SPVS](../2.0/OWASP_SPVS_How_To_Use_SPVS.md): the adoption walkthrough
 - [The five stages](stages.md): what each stage covers
 - [How SPVS compares](comparison.md): where it sits against SLSA, SSDF and others
+- [SPVS Toolkit](../toolkit/README.md): the audit workbook and the other reference
+  tools, whichever role you came here as

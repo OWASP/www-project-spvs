@@ -1,0 +1,106 @@
+name: Toolkit tests
+
+# Runs each toolkit tool's own test suite, and checks that any generated
+# artifact committed alongside a generator still matches what the generator
+# produces. Tools added by later pull requests add a job here.
+
+on:
+  pull_request:
+    paths:
+      - 'toolkit/**'
+      - '.github/workflows/toolkit-tests.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'toolkit/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  spvs-xlsx-audit-workbook:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: toolkit/spvs-xlsx-audit-workbook
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Reads the tree and rebuilds the workbook; no git write operations.
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: pip install --quiet -r src/requirements.txt
+
+      - name: Run tests
+        # unittest, not pytest: the suite imports only the standard library
+        # plus the generator, so pytest would be an extra CI dependency for
+        # the same tests.
+        run: python -m unittest discover -s tests
+
+      - name: Check the committed workbook matches its generator
+        # The .xlsx is generated, not hand-authored, and git cannot diff a
+        # binary -- so the only way a reviewer can trust the committed file is
+        # to rebuild it and compare. Rebuilding here means an edit to
+        # generate_workbook.py that was never re-run fails the build instead
+        # of shipping a workbook that disagrees with the script that made it.
+        #
+        # Compares the contents of the .xlsx (a zip of XML), not its bytes.
+        # Two machines with different zlib builds -- stock zlib here,
+        # zlib-ng on Fedora, for instance -- compress identical input to
+        # different bytes, so a byte comparison would fail for everyone whose
+        # compressor doesn't match the runner's. The XML inside is what
+        # "matches cell for cell" means anyway.
+        #
+        # Content comparison still needs a stable document creation date,
+        # which docProps/core.xml carries and generate_workbook.py pins; see
+        # BUILD_DATE.
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          # Every committed workbook, so a drift in one theme cannot hide
+          # behind the other being current. The --demo samples are skipped:
+          # they are gitignored, so a plain rebuild never produces them and
+          # comparing one would fail for the wrong reason. Filtered with a
+          # plain glob and a case test rather than an extglob pattern, which
+          # depends on shopt having run before the line is *parsed*.
+          shopt -s nullglob
+          books=()
+          for book in SPVS_2.0_Audit_Workbook_*.xlsx; do
+            case "$book" in *Sample*) continue ;; esac
+            books+=("$book")
+          done
+          if [ ${#books[@]} -eq 0 ]; then
+            echo "::error::No SPVS_2.0_Audit_Workbook_*.xlsx found to check."
+            exit 1
+          fi
+          for book in "${books[@]}"; do
+            mkdir -p "$tmp/committed/$book" "$tmp/rebuilt/$book"
+            unzip -oq "$book" -d "$tmp/committed/$book"
+          done
+          python src/generate_workbook.py
+          status=0
+          for book in "${books[@]}"; do
+            unzip -oq "$book" -d "$tmp/rebuilt/$book"
+            # -q: these XML parts are single enormous lines, so a full diff
+            # is unreadable. Naming the part that differs is the actionable
+            # bit.
+            if ! diff -rq "$tmp/committed/$book" "$tmp/rebuilt/$book"; then
+              echo "::error file=toolkit/spvs-xlsx-audit-workbook/$book::$book does not match the output of src/generate_workbook.py. Run 'python src/generate_workbook.py' from the tool root and commit the result."
+              status=1
+            fi
+          done
+          [ "$status" -eq 0 ] && echo "Committed workbooks (${#books[@]}) match the generator."
+          exit "$status"
